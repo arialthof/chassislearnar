@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Dashboard ChassisLearnAr — pantau progres belajar sistem chassis, koin, leaderboard, dan aktivitas terbaru."
+    />
+    <meta name="theme-color" content="#0ea5e9" />
+    <title>Dashboard — ChassisLearnAr</title>
+
+    <link rel="icon" type="image/png" sizes="64x64" href="assets/img/favicon.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png" />
+    <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+
+    <link rel="stylesheet" href="assets/css/base.css" />
+    <link rel="stylesheet" href="assets/css/components.css" />
+    <link rel="stylesheet" href="assets/css/app.css" />
+
+    <script
+      src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"
+      defer
+    ></script>
+  </head>
+
+  <body class="app-page">
+    <div class="app-shell">
+      <!-- ================================================================
+           Sidebar
+           ================================================================ -->
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar__head">
+          <a class="sidebar__brand" href="dashboard.html" aria-label="ChassisLearnAr">
+            <img src="assets/img/logo.png" alt="ChassisLearnAr" />
+          </a>
+          <button
+            type="button"
+            class="icon-btn icon-btn--ghost sidebar__close"
+            id="sidebar-close"
+            aria-label="Tutup menu"
+          >
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+
+        <nav class="sidebar__nav" aria-label="Menu utama">
+          <p class="nav-label">Menu Utama</p>
+
+          <a class="nav-item is-active" href="dashboard.html" aria-current="page">
+            <i data-lucide="layout-dashboard"></i>
+            <span>Dashboard</span>
+          </a>
+          <a class="nav-item" href="materi.html" data-soon="Materi">
+            <i data-lucide="book-open"></i>
+            <span>Materi</span>
+          </a>
+          <a class="nav-item" href="kuis.html" data-soon="Kuis">
+            <i data-lucide="clipboard-check"></i>
+            <span>Kuis</span>
+            <span class="nav-badge">12</span>
+          </a>
+          <a class="nav-item" href="game.html" data-soon="Game">
+            <i data-lucide="gamepad-2"></i>
+            <span>Game</span>
+            <span class="nav-badge nav-badge--hot">Baru</span>
+          </a>
+
+          <p class="nav-label">Lainnya</p>
+
+          <a class="nav-item" href="leaderboard.html" data-soon="Leaderboard">
+            <i data-lucide="trophy"></i>
+            <span>Leaderboard</span>
+          </a>
+          <a class="nav-item" href="riwayat.html" data-soon="Riwayat">
+            <i data-lucide="history"></i>
+            <span>Riwayat</span>
+          </a>
+          <a class="nav-item" href="profil.html" data-soon="Profil">
+            <i data-lucide="user-round"></i>
+            <span>Profil</span>
+          </a>
+          <a
+            class="nav-item"
+            id="admin-nav"
+            href="admin/dashboard.html"
+            data-soon="Panel Guru"
+            hidden
+          >
+            <i data-lucide="shield-check"></i>
+            <span>Panel Guru</span>
+          </a>
+        </nav>
+
+        <div class="sidebar__card">
+          <span class="sidebar__card-icon">
+            <i data-lucide="sparkles"></i>
+          </span>
+          <h3>Chassis Garage</h3>
+          <p>
+            Kumpulkan koin dari kuis dan buka komponen chassis baru.
+          </p>
+          <button type="button" class="btn btn-white btn-sm" data-soon="Game">
+            Main sekarang
+          </button>
+        </div>
+
+        <div class="sidebar__user">
+          <span class="avatar avatar--sm" id="sidebar-avatar">RP</span>
+          <div class="sidebar__user-info">
+            <strong id="sidebar-name">Rizky Pratama</strong>
+            <span id="sidebar-role">Siswa · XI TKRO 1</span>
+          </div>
+          <button
+            type="button"
+            class="icon-btn icon-btn--ghost"
+            id="sidebar-logout"
+            aria-label="Keluar"
+          >
+            <i data-lucide="log-out"></i>
+          </button>
+        </div>
+      </aside>
+
+      <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+      <!-- ================================================================
+           App body
+           ================================================================ -->
+      <div class="app-body">
+        <header class="topbar">
+          <button
+            type="button"
+            class="icon-btn topbar__menu"
+            id="sidebar-toggle"
+            aria-label="Buka menu"
+            aria-expanded="false"
+          >
+            <i data-lucide="menu"></i>
+          </button>
+
+          <a class="topbar__brand" href="dashboard.html">
+            <img src="assets/img/favicon.png" alt="" />
+            <span>ChassisLearnAr</span>
+          </a>
+
+          <div class="topbar__title">
+            <span>Dashboard</span>
+            <h1>Beranda</h1>
+          </div>
+
+          <div class="topbar__actions">
+            <label class="search">
+              <i data-lucide="search"></i>
+              <input
+                id="global-search"
+                type="search"
+                placeholder="Cari materi, kuis..."
+                aria-label="Cari materi atau kuis"
+              />
+              <kbd>⌘K</kbd>
+            </label>
+
+            <button
+              type="button"
+              class="icon-btn icon-btn--badge"
+              data-soon="Notifikasi"
+              aria-label="Notifikasi"
+            >
+              <i data-lucide="bell"></i>
+              <span class="dot"></span>
+            </button>
+
+            <div class="profile-menu">
+              <button
+                type="button"
+                class="profile-trigger"
+                id="profile-trigger"
+                aria-haspopup="menu"
+                aria-expanded="false"
+              >
+                <span class="avatar avatar--sm" id="topbar-avatar">RP</span>
+                <span class="profile-trigger__text">
+                  <strong id="topbar-name">Rizky Pratama</strong>
+                  <small id="topbar-role">Siswa</small>
+                </span>
+                <i data-lucide="chevron-down"></i>
+              </button>
+
+              <div class="dropdown" id="profile-dropdown" role="menu">
+                <div class="dropdown__head">
+                  <strong id="dropdown-name">Rizky Pratama</strong>
+                  <span id="dropdown-email">siswa@email.com</span>
+                </div>
+                <a
+                  class="dropdown__item"
+                  href="profil.html"
+                  data-soon="Profil"
+                  role="menuitem"
+                >
+                  <i data-lucide="user-round"></i>
+                  Profil saya
+                </a>
+                <a
+                  class="dropdown__item"
+                  href="#"
+                  data-soon="Pengaturan"
+                  role="menuitem"
+                >
+                  <i data-lucide="settings"></i>
+                  Pengaturan
+                </a>
+                <button
+                  type="button"
+                  class="dropdown__item dropdown__item--danger"
+                  id="logout-btn"
+                  role="menuitem"
+                >
+                  <i data-lucide="log-out"></i>
+                  Keluar
+                </button>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <main class="dashboard">
+          <!-- Hero ------------------------------------------------------ -->
+          <section class="hero-card" aria-labelledby="hero-title">
+            <div class="hero-card__content">
+              <span class="hero-card__greeting" id="greeting">Selamat pagi</span>
+              <h2 id="hero-title">
+                Halo, <span id="hero-name">Rizky</span>
+                <span class="wave" aria-hidden="true">👋</span>
+              </h2>
+              <p>
+                Semangat belajar hari ini! Lanjutkan materi sistem chassis dan
+                kumpulkan koin sebanyak mungkin.
+              </p>
+
+              <div class="hero-card__meta">
+                <span class="badge badge--glass">
+                  <i data-lucide="graduation-cap"></i>
+                  <span id="hero-kelas">XI TKRO 1</span>
+                </span>
+                <span class="badge badge--glass">
+                  <i data-lucide="flame"></i>
+                  <span id="hero-streak">3 hari beruntun</span>
+                </span>
+                <span class="badge badge--demo" id="demo-badge" hidden>
+                  <i data-lucide="flask-conical"></i>
+                  Mode Demo
+                </span>
+              </div>
+
+              <div class="hero-card__actions">
+                <a class="btn btn-white" href="#continue-card">
+                  <i data-lucide="play"></i>
+                  Lanjut belajar
+                </a>
+                <button
+                  type="button"
+                  class="btn btn-glass"
+                  data-soon="Leaderboard"
+                >
+                  <i data-lucide="trophy"></i>
+                  Lihat peringkat
+                </button>
+              </div>
+            </div>
+
+            <div class="hero-card__art" aria-hidden="true">
+              <span class="hero-orbit hero-orbit--1"></span>
+              <span class="hero-orbit hero-orbit--2"></span>
+              <img src="assets/img/chassis-line-light.svg" alt="" />
+              <div class="hero-float hero-float--xp">
+                <span>+120 XP</span>
+                <small>Kuis selesai</small>
+              </div>
+              <div class="hero-float hero-float--coin">
+                <i data-lucide="coins"></i>
+                <span>1.250</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Stats ----------------------------------------------------- -->
+          <section class="stats-grid" aria-label="Ringkasan belajar">
+            <article class="stat-card">
+              <span class="stat-icon stat-icon--blue">
+                <i data-lucide="book-open-check"></i>
+              </span>
+              <div class="stat-card__body">
+                <strong class="stat-value" id="stat-materi">3<span>/8</span></strong>
+                <span class="stat-label">Materi selesai</span>
+              </div>
+              <span class="stat-trend">
+                <i data-lucide="trending-up"></i>
+                <span id="stat-materi-trend">2 minggu ini</span>
+              </span>
+            </article>
+
+            <article class="stat-card">
+              <span class="stat-icon stat-icon--green">
+                <i data-lucide="target"></i>
+              </span>
+              <div class="stat-card__body">
+                <strong class="stat-value" id="stat-skor">86</strong>
+                <span class="stat-label">Rata-rata skor</span>
+              </div>
+              <span class="stat-trend stat-trend--sky">
+                <i data-lucide="trending-up"></i>
+                <span id="stat-skor-trend">+4 poin</span>
+              </span>
+            </article>
+
+            <article class="stat-card">
+              <span class="stat-icon stat-icon--amber">
+                <i data-lucide="coins"></i>
+              </span>
+              <div class="stat-card__body">
+                <strong class="stat-value" id="stat-koin">1.250</strong>
+                <span class="stat-label">Koin terkumpul</span>
+              </div>
+              <span class="stat-trend stat-trend--amber">
+                <i data-lucide="trending-up"></i>
+                <span id="stat-koin-trend">+120 hari ini</span>
+              </span>
+            </article>
+
+            <article class="stat-card">
+              <span class="stat-icon stat-icon--violet">
+                <i data-lucide="trophy"></i>
+              </span>
+              <div class="stat-card__body">
+                <strong class="stat-value" id="stat-peringkat">#4</strong>
+                <span class="stat-label">Peringkat kelas</span>
+              </div>
+              <span class="stat-trend stat-trend--violet">
+                <i data-lucide="trending-up"></i>
+                <span id="stat-peringkat-trend">dari 32 siswa</span>
+              </span>
+            </article>
+          </section>
+
+          <!-- Quick access ---------------------------------------------- -->
+          <section class="panel quick-panel">
+            <div class="panel__head">
+              <div>
+                <h2>Layanan Pembelajaran</h2>
+                <p>Akses cepat semua fitur belajar.</p>
+              </div>
+              <a href="#" class="link-more" data-soon="Semua layanan">
+                Lihat semua
+                <i data-lucide="arrow-right"></i>
+              </a>
+            </div>
+
+            <div class="quick-grid">
+              <a class="quick-item" href="materi.html" data-soon="Materi">
+                <span class="quick-icon quick-icon--blue">
+                  <i data-lucide="book-open"></i>
+                </span>
+                <span>Materi</span>
+              </a>
+              <a class="quick-item" href="kuis.html" data-soon="Kuis">
+                <span class="quick-icon quick-icon--green">
+                  <i data-lucide="clipboard-check"></i>
+                </span>
+                <span>Kuis</span>
+              </a>
+              <a class="quick-item" href="game.html" data-soon="Game">
+                <span class="quick-icon quick-icon--amber">
+                  <i data-lucide="gamepad-2"></i>
+                </span>
+                <span>Game</span>
+              </a>
+              <a class="quick-item" href="leaderboard.html" data-soon="Leaderboard">
+                <span class="quick-icon quick-icon--violet">
+                  <i data-lucide="trophy"></i>
+                </span>
+                <span>Leaderboard</span>
+              </a>
+              <a class="quick-item" href="riwayat.html" data-soon="Riwayat">
+                <span class="quick-icon quick-icon--teal">
+                  <i data-lucide="history"></i>
+                </span>
+                <span>Riwayat</span>
+              </a>
+              <a class="quick-item" href="#" data-soon="Progres">
+                <span class="quick-icon quick-icon--blue">
+                  <i data-lucide="target"></i>
+                </span>
+                <span>Progres</span>
+              </a>
+              <a class="quick-item" href="#" data-soon="Kelas">
+                <span class="quick-icon quick-icon--rose">
+                  <i data-lucide="school"></i>
+                </span>
+                <span>Kelas</span>
+              </a>
+              <a class="quick-item" href="profil.html" data-soon="Profil">
+                <span class="quick-icon quick-icon--slate">
+                  <i data-lucide="user-round"></i>
+                </span>
+                <span>Profil</span>
+              </a>
+            </div>
+          </section>
+
+          <!-- Continue + leaderboard ------------------------------------ -->
+          <div class="dashboard-grid">
+            <section class="panel continue-card" id="continue-card">
+              <div class="panel__head">
+                <div>
+                  <h2>Lanjut Belajar</h2>
+                  <p>Materi yang terakhir kamu buka.</p>
+                </div>
+                <span class="badge badge--soft" id="continue-percent">
+                  45% selesai
+                </span>
+              </div>
+
+              <div class="continue-card__body">
+                <div class="continue-card__art" aria-hidden="true">
+                  <span class="continue-card__rings"></span>
+                  <span class="continue-card__badge">
+                    <i data-lucide="wrench"></i>
+                  </span>
+                </div>
+
+                <div class="continue-card__info">
+                  <span class="eyebrow" id="continue-kategori">
+                    Bab 3 · Sistem Suspensi
+                  </span>
+                  <h3 id="continue-judul">
+                    Komponen & Cara Kerja Suspensi
+                  </h3>
+                  <p id="continue-deskripsi">
+                    Pelajari jenis suspensi, per keong, shock absorber, dan cara
+                    kerjanya pada kendaraan.
+                  </p>
+
+                  <div class="progress" aria-label="Progres materi">
+                    <span
+                      class="progress__bar"
+                      id="continue-progress"
+                      style="width: 45%"
+                    ></span>
+                  </div>
+
+                  <div class="continue-card__foot">
+                    <span id="continue-foot-label">4 dari 9 halaman</span>
+                    <button
+                      type="button"
+                      class="btn btn-primary btn-sm"
+                      data-soon="Materi"
+                    >
+                      Lanjutkan
+                      <i data-lucide="arrow-right"></i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="panel leaderboard-card">
+              <div class="panel__head">
+                <div>
+                  <h2>Leaderboard</h2>
+                  <p>Peringkat koin minggu ini.</p>
+                </div>
+                <span class="badge badge--soft">Top 5</span>
+              </div>
+
+              <ol class="leaderboard" id="leaderboard"></ol>
+
+              <a
+                href="leaderboard.html"
+                class="link-more link-more--center"
+                data-soon="Leaderboard"
+              >
+                Lihat semua peringkat
+                <i data-lucide="arrow-right"></i>
+              </a>
+            </section>
+          </div>
+
+          <!-- Activity -------------------------------------------------- -->
+          <section class="panel activity-panel">
+            <div class="panel__head">
+              <div>
+                <h2>Aktivitas Terbaru</h2>
+                <p>Progres belajar kamu beberapa hari terakhir.</p>
+              </div>
+              <a href="riwayat.html" class="link-more" data-soon="Riwayat">
+                Lihat riwayat
+                <i data-lucide="arrow-right"></i>
+              </a>
+            </div>
+
+            <ul class="activity-list" id="activity-list"></ul>
+          </section>
+        </main>
+
+        <!-- Bottom navigation (mobile) --------------------------------- -->
+        <nav class="bottom-nav" aria-label="Navigasi utama">
+          <a class="bottom-nav__item is-active" href="dashboard.html" aria-current="page">
+            <i data-lucide="house"></i>
+            <span>Beranda</span>
+          </a>
+          <a class="bottom-nav__item" href="materi.html" data-soon="Materi">
+            <i data-lucide="book-open"></i>
+            <span>Materi</span>
+          </a>
+          <a class="bottom-nav__item" href="game.html" data-soon="Game">
+            <i data-lucide="gamepad-2"></i>
+            <span>Game</span>
+          </a>
+          <a class="bottom-nav__item" href="kuis.html" data-soon="Kuis">
+            <i data-lucide="clipboard-check"></i>
+            <span>Kuis</span>
+          </a>
+          <a class="bottom-nav__item" href="profil.html" data-soon="Profil">
+            <i data-lucide="user-round"></i>
+            <span>Profil</span>
+          </a>
+        </nav>
+      </div>
+    </div>
+
+    <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+
+    <noscript>
+      <p style="padding: 1rem; text-align: center">
+        Aktifkan JavaScript untuk menggunakan ChassisLearnAr.
+      </p>
+    </noscript>
+
+    <script type="module" src="assets/js/dashboard.js"></script>
+  </body>
+</html>

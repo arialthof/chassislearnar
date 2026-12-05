@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="ChassisLearnAr — media pembelajaran Sistem Chassis untuk siswa SMK jurusan Teknik Kendaraan Ringan Otomotif. Mengenal, memahami, dan mempelajari sistem chassis."
+    />
+    <meta name="theme-color" content="#0ea5e9" />
+    <title>Masuk — ChassisLearnAr</title>
+
+    <link rel="icon" type="image/png" sizes="64x64" href="assets/img/favicon.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png" />
+    <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+
+    <link rel="stylesheet" href="assets/css/base.css" />
+    <link rel="stylesheet" href="assets/css/components.css" />
+    <link rel="stylesheet" href="assets/css/auth.css" />
+
+    <script
+      src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"
+      defer
+    ></script>
+  </head>
+
+  <body class="auth-page">
+    <div class="auth-shell">
+      <!-- ================================================================
+           Panel visual (desktop)
+           ================================================================ -->
+      <section class="auth-visual" aria-label="Tentang ChassisLearnAr">
+        <span class="auth-visual__glow auth-visual__glow--1" aria-hidden="true"></span>
+        <span class="auth-visual__glow auth-visual__glow--2" aria-hidden="true"></span>
+        <span class="auth-visual__grid" aria-hidden="true"></span>
+        <span class="auth-visual__ring" aria-hidden="true"></span>
+
+        <div class="auth-visual__top">
+          <a class="auth-brand" href="index.html" aria-label="ChassisLearnAr">
+            <img src="assets/img/logo.png" alt="ChassisLearnAr" />
+          </a>
+          <span class="auth-visual__badge">
+            <i data-lucide="sparkles"></i>
+            Media Pembelajaran TKRO
+          </span>
+        </div>
+
+        <div class="auth-visual__content">
+          <p class="auth-visual__eyebrow">Belajar lebih interaktif</p>
+          <h1>Kuasai <span>sistem chassis</span> dengan cara yang menyenangkan.</h1>
+          <p class="auth-visual__desc">
+            Mengenal, memahami, dan mempelajari sistem chassis melalui materi
+            terstruktur, kuis interaktif, serta simulasi digital untuk siswa SMK
+            jurusan Teknik Kendaraan Ringan Otomotif.
+          </p>
+
+          <ul class="auth-features">
+            <li>
+              <span class="auth-feature__icon">
+                <i data-lucide="book-open"></i>
+              </span>
+              <div>
+                <strong>Materi terstruktur</strong>
+                <span>Gambar ilustrasi & video pembelajaran</span>
+              </div>
+            </li>
+            <li>
+              <span class="auth-feature__icon">
+                <i data-lucide="clipboard-check"></i>
+              </span>
+              <div>
+                <strong>Kuis interaktif</strong>
+                <span>Latihan soal dengan penilaian otomatis</span>
+              </div>
+            </li>
+            <li>
+              <span class="auth-feature__icon">
+                <i data-lucide="gamepad-2"></i>
+              </span>
+              <div>
+                <strong>Simulasi chassis</strong>
+                <span>Chassis Garage & praktik digital</span>
+              </div>
+            </li>
+          </ul>
+        </div>
+
+        <div class="auth-visual__bottom">
+          <div class="auth-floating-row">
+            <div class="auth-floating-card">
+              <span class="auth-floating-card__icon">
+                <i data-lucide="trophy"></i>
+              </span>
+              <div>
+                <strong>+120 XP</strong>
+                <small>Kuis selesai</small>
+              </div>
+            </div>
+            <div class="auth-floating-card auth-floating-card--level">
+              <span class="auth-floating-card__icon">
+                <i data-lucide="zap"></i>
+              </span>
+              <div>
+                <strong>Level 4</strong>
+                <small>Chassis Garage</small>
+              </div>
+            </div>
+          </div>
+          <p class="auth-visual__footer">
+            © 2026 ChassisLearnAr · SMK TKRO
+          </p>
+        </div>
+
+        <img
+          class="auth-visual__chassis"
+          src="assets/img/chassis-line-light.svg"
+          alt=""
+          aria-hidden="true"
+        />
+      </section>
+
+      <!-- ================================================================
+           Panel form
+           ================================================================ -->
+      <main class="auth-main">
+        <div class="auth-mobile-brand">
+          <img src="assets/img/logo.png" alt="ChassisLearnAr" />
+        </div>
+
+        <div class="auth-card">
+          <header class="auth-card__head">
+            <h2 id="auth-title">Selamat datang kembali</h2>
+            <p id="auth-subtitle">
+              Masuk untuk melanjutkan perjalanan belajar.
+            </p>
+          </header>
+
+          <div
+            class="auth-tabs"
+            id="auth-tabs"
+            data-active="login"
+            role="tablist"
+            aria-label="Pilih masuk atau daftar"
+          >
+            <span class="auth-tabs__indicator" aria-hidden="true"></span>
+            <button
+              type="button"
+              role="tab"
+              class="is-active"
+              aria-selected="true"
+              data-tab="login"
+            >
+              Masuk
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected="false"
+              data-tab="register"
+            >
+              Daftar
+            </button>
+          </div>
+
+          <div class="auth-alert" id="auth-alert" role="status" hidden></div>
+
+          <!-- Login ------------------------------------------------------ -->
+          <form id="login-form" class="auth-form" novalidate>
+            <div class="field">
+              <label for="login-email">Email</label>
+              <div class="input-wrap">
+                <i data-lucide="mail"></i>
+                <input
+                  class="input"
+                  id="login-email"
+                  name="email"
+                  type="email"
+                  autocomplete="email"
+                  inputmode="email"
+                  placeholder="nama@email.com"
+                  required
+                />
+              </div>
+              <span class="field-error">Masukkan email yang valid.</span>
+            </div>
+
+            <div class="field">
+              <label for="login-password">Password</label>
+              <div class="input-wrap">
+                <i data-lucide="lock"></i>
+                <input
+                  class="input"
+                  id="login-password"
+                  name="password"
+                  type="password"
+                  autocomplete="current-password"
+                  placeholder="Masukkan password"
+                  minlength="6"
+                  required
+                />
+                <button
+                  type="button"
+                  class="toggle-password"
+                  aria-label="Tampilkan password"
+                >
+                  <i data-lucide="eye"></i>
+                </button>
+              </div>
+              <span class="field-error">Password minimal 6 karakter.</span>
+            </div>
+
+            <div class="form-row">
+              <span class="auth-helper">
+                <i data-lucide="shield-check"></i>
+                Akun terverifikasi
+              </span>
+              <button type="button" class="link-btn" id="forgot-password">
+                Lupa password?
+              </button>
+            </div>
+
+            <button
+              type="submit"
+              class="btn btn-primary btn-block"
+              id="login-submit"
+            >
+              Masuk
+            </button>
+          </form>
+
+          <!-- Register --------------------------------------------------- -->
+          <form id="register-form" class="auth-form" hidden novalidate>
+            <div class="form-grid">
+              <div class="field field--full">
+                <label for="register-nama">Nama lengkap</label>
+                <div class="input-wrap">
+                  <i data-lucide="user-round"></i>
+                  <input
+                    class="input"
+                    id="register-nama"
+                    name="nama"
+                    type="text"
+                    autocomplete="name"
+                    placeholder="Nama lengkap kamu"
+                    required
+                  />
+                </div>
+                <span class="field-error">Nama minimal 3 karakter.</span>
+              </div>
+
+              <div class="field field--full">
+                <label for="register-email">Email</label>
+                <div class="input-wrap">
+                  <i data-lucide="mail"></i>
+                  <input
+                    class="input"
+                    id="register-email"
+                    name="email"
+                    type="email"
+                    autocomplete="email"
+                    inputmode="email"
+                    placeholder="nama@email.com"
+                    required
+                  />
+                </div>
+                <span class="field-error">Masukkan email yang valid.</span>
+              </div>
+
+              <div class="field">
+                <label for="register-kelas">Kelas</label>
+                <div class="input-wrap">
+                  <i data-lucide="school"></i>
+                  <select class="input" id="register-kelas" name="kelas" required>
+                    <option value="" selected disabled>Pilih kelas</option>
+                  </select>
+                </div>
+                <span class="field-error">Pilih kelas terlebih dahulu.</span>
+              </div>
+
+              <div class="field">
+                <label for="register-password">Password</label>
+                <div class="input-wrap">
+                  <i data-lucide="lock"></i>
+                  <input
+                    class="input"
+                    id="register-password"
+                    name="password"
+                    type="password"
+                    autocomplete="new-password"
+                    placeholder="Minimal 6 karakter"
+                    minlength="6"
+                    required
+                  />
+                  <button
+                    type="button"
+                    class="toggle-password"
+                    aria-label="Tampilkan password"
+                  >
+                    <i data-lucide="eye"></i>
+                  </button>
+                </div>
+                <div
+                  class="password-strength"
+                  id="password-strength"
+                  data-score="0"
+                  aria-hidden="true"
+                >
+                  <span class="password-strength__bar"></span>
+                  <span class="password-strength__bar"></span>
+                  <span class="password-strength__bar"></span>
+                  <span class="password-strength__bar"></span>
+                  <small>Minimal 6 karakter</small>
+                </div>
+                <span class="field-error">Password minimal 6 karakter.</span>
+              </div>
+
+              <div class="field field--full">
+                <label for="register-confirm">Konfirmasi password</label>
+                <div class="input-wrap">
+                  <i data-lucide="lock-keyhole"></i>
+                  <input
+                    class="input"
+                    id="register-confirm"
+                    name="confirm"
+                    type="password"
+                    autocomplete="new-password"
+                    placeholder="Ulangi password"
+                    required
+                  />
+                  <button
+                    type="button"
+                    class="toggle-password"
+                    aria-label="Tampilkan password"
+                  >
+                    <i data-lucide="eye"></i>
+                  </button>
+                </div>
+                <span class="field-error">Konfirmasi password tidak sama.</span>
+              </div>
+            </div>
+
+            <p class="auth-form__note" id="register-email-note">
+              <i data-lucide="mail-check"></i>
+              Link verifikasi akan dikirim ke email Anda setelah mendaftar.
+            </p>
+
+            <button
+              type="submit"
+              class="btn btn-primary btn-block"
+              id="register-submit"
+            >
+              Buat akun
+            </button>
+          </form>
+
+          <p class="auth-switch">
+            <span id="auth-switch-text">Belum punya akun?</span>
+            <button
+              type="button"
+              class="link-btn"
+              id="auth-switch-btn"
+              data-switch="register"
+            >
+              Daftar sekarang
+            </button>
+          </p>
+
+          <div class="demo-note" id="demo-note" hidden>
+            <i data-lucide="flask-conical"></i>
+            <div>
+              <strong>Mode demo aktif</strong>
+              <p>
+                Supabase belum dikonfigurasi. Masuk dengan email & password apa
+                pun (min. 6 karakter) untuk melihat dashboard.
+              </p>
+              <button type="button" class="link-btn" id="fill-demo">
+                Isi akun demo
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <p class="auth-footer">
+          © 2026 ChassisLearnAr. Dibuat untuk pembelajaran Sistem Chassis.
+        </p>
+      </main>
+    </div>
+
+    <!-- ==================================================================
+         Dialog: lupa password
+         ================================================================== -->
+    <dialog id="forgot-dialog" class="modal">
+      <form id="forgot-form" class="modal__card" novalidate>
+        <button
+          type="button"
+          class="modal__close"
+          id="forgot-close"
+          aria-label="Tutup"
+        >
+          <i data-lucide="x"></i>
+        </button>
+        <div class="modal__icon"><i data-lucide="key-round"></i></div>
+        <h2>Lupa password?</h2>
+        <p>
+          Masukkan email akun Anda. Kami akan mengirim link untuk mengatur ulang
+          password.
+        </p>
+        <div class="field">
+          <label for="forgot-email">Email</label>
+          <div class="input-wrap">
+            <i data-lucide="mail"></i>
+            <input
+              class="input"
+              id="forgot-email"
+              type="email"
+              autocomplete="email"
+              placeholder="nama@email.com"
+              required
+            />
+          </div>
+          <span class="field-error">Masukkan email yang valid.</span>
+        </div>
+        <button
+          type="submit"
+          class="btn btn-primary btn-block"
+          id="forgot-submit"
+        >
+          Kirim link reset
+        </button>
+      </form>
+    </dialog>
+
+    <!-- ==================================================================
+         Dialog: password baru (dari link recovery)
+         ================================================================== -->
+    <dialog id="reset-dialog" class="modal">
+      <form id="reset-form" class="modal__card" novalidate>
+        <button
+          type="button"
+          class="modal__close"
+          id="reset-close"
+          aria-label="Tutup"
+        >
+          <i data-lucide="x"></i>
+        </button>
+        <div class="modal__icon"><i data-lucide="shield-check"></i></div>
+        <h2>Buat password baru</h2>
+        <p>Masukkan password baru untuk akun ChassisLearnAr Anda.</p>
+
+        <div class="field">
+          <label for="reset-password">Password baru</label>
+          <div class="input-wrap">
+            <i data-lucide="lock"></i>
+            <input
+              class="input"
+              id="reset-password"
+              type="password"
+              autocomplete="new-password"
+              placeholder="Minimal 6 karakter"
+              minlength="6"
+              required
+            />
+            <button
+              type="button"
+              class="toggle-password"
+              aria-label="Tampilkan password"
+            >
+              <i data-lucide="eye"></i>
+            </button>
+          </div>
+          <span class="field-error">Password minimal 6 karakter.</span>
+        </div>
+
+        <div class="field">
+          <label for="reset-confirm">Konfirmasi password</label>
+          <div class="input-wrap">
+            <i data-lucide="lock-keyhole"></i>
+            <input
+              class="input"
+              id="reset-confirm"
+              type="password"
+              autocomplete="new-password"
+              placeholder="Ulangi password"
+              required
+            />
+          </div>
+          <span class="field-error">Konfirmasi password tidak sama.</span>
+        </div>
+
+        <button
+          type="submit"
+          class="btn btn-primary btn-block"
+          id="reset-submit"
+        >
+          Simpan password
+        </button>
+      </form>
+    </dialog>
+
+    <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+
+    <noscript>
+      <p style="padding: 1rem; text-align: center">
+        Aktifkan JavaScript untuk menggunakan ChassisLearnAr.
+      </p>
+    </noscript>
+
+    <script type="module" src="assets/js/auth.js"></script>
+  </body>
+</html>

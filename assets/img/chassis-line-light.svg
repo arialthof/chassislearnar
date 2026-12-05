@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 400" fill="none" role="img" aria-label="Ilustrasi sistem chassis kendaraan">
+  <circle cx="360" cy="210" r="168" stroke="rgba(255,255,255,.92)" stroke-opacity=".18" stroke-dasharray="4 9"/>
+  <circle cx="360" cy="210" r="122" stroke="rgba(255,255,255,.92)" stroke-opacity=".10" stroke-dasharray="2 10"/>
+  <path d="M70 335H650" stroke="rgba(255,255,255,.92)" stroke-opacity=".35" stroke-dasharray="8 10" stroke-width="2"/>
+
+  <path d="M120 255H205L250 200H455L505 255H610" stroke="rgba(255,255,255,.92)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M145 285H585" stroke="rgba(255,255,255,.92)" stroke-width="4" stroke-linecap="round"/>
+  <path d="M205 255V285M250 200V285M455 200V285M505 255V285" stroke="rgba(255,255,255,.92)" stroke-width="3" stroke-opacity=".65"/>
+
+  <rect x="275" y="145" width="110" height="75" rx="10" stroke="rgba(255,255,255,.92)" stroke-width="4" fill="rgba(255,255,255,.10)"/>
+  <path d="M290 160H370M290 175H355M290 190H365" stroke="rgba(255,255,255,.92)" stroke-width="2.5" stroke-opacity=".55"/>
+  <circle cx="370" cy="205" r="6" stroke="rgba(255,255,255,.92)" stroke-width="2.5"/>
+  <path d="M385 145V120H420V145" stroke="rgba(255,255,255,.92)" stroke-width="4" stroke-linecap="round"/>
+
+  <rect x="400" y="195" width="70" height="40" rx="8" stroke="rgba(255,255,255,.92)" stroke-width="4" fill="rgba(255,255,255,.10)"/>
+  <path d="M415 215H455" stroke="rgba(255,255,255,.92)" stroke-width="2.5" stroke-opacity=".55"/>
+
+  <path d="M475 120H505V175H475Z" stroke="rgba(255,255,255,.92)" stroke-width="4" fill="rgba(255,255,255,.10)"/>
+  <path d="M475 175H520V195H475Z" stroke="rgba(255,255,255,.92)" stroke-width="4" fill="rgba(255,255,255,.10)"/>
+  <circle cx="530" cy="105" r="24" stroke="rgba(255,255,255,.92)" stroke-width="3.5"/>
+  <path d="M530 129V175M530 105H554M530 105L547 88" stroke="rgba(255,255,255,.92)" stroke-width="3" stroke-linecap="round"/>
+
+  <path d="M205 245V215M205 215L190 205M205 215L220 205M205 205L190 195M205 205L220 195M205 195L190 185M205 195L220 185M205 185V170" stroke="rgba(255,255,255,.92)" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M505 245V215M505 215L490 205M505 215L520 205M505 205L490 195M505 205L520 195M505 195L490 185M505 195L520 185M505 185V170" stroke="rgba(255,255,255,.92)" stroke-width="3.5" stroke-linecap="round"/>
+
+  <circle cx="205" cy="295" r="52" stroke="rgba(255,255,255,.92)" stroke-width="6"/>
+  <circle cx="205" cy="295" r="30" stroke="rgba(255,255,255,.92)" stroke-width="3" stroke-opacity=".65"/>
+  <circle cx="205" cy="295" r="8" stroke="rgba(255,255,255,.92)" stroke-width="3"/>
+  <path d="M205 265V325M175 295H235M184 274L226 316M226 274L184 316" stroke="rgba(255,255,255,.92)" stroke-width="2.5" stroke-opacity=".55"/>
+
+  <circle cx="505" cy="295" r="52" stroke="rgba(255,255,255,.92)" stroke-width="6"/>
+  <circle cx="505" cy="295" r="30" stroke="rgba(255,255,255,.92)" stroke-width="3" stroke-opacity=".65"/>
+  <circle cx="505" cy="295" r="8" stroke="rgba(255,255,255,.92)" stroke-width="3"/>
+  <path d="M505 265V325M475 295H535M484 274L526 316M526 274L484 316" stroke="rgba(255,255,255,.92)" stroke-width="2.5" stroke-opacity=".55"/>
+
+  <path d="M385 220H430C450 220 450 240 470 240H540" stroke="rgba(255,255,255,.92)" stroke-width="3" stroke-linecap="round" stroke-dasharray="2 6"/>
+
+  <g stroke="rgba(255,255,255,.92)" stroke-opacity=".45" stroke-width="1.5">
+    <path d="M330 145V95H380"/>
+    <path d="M205 185H140"/>
+    <path d="M360 285V320"/>
+  </g>
+  <g fill="rgba(255,255,255,.62)" font-family="'Plus Jakarta Sans', sans-serif" font-size="10" font-weight="700" letter-spacing="2.5">
+    <text x="385" y="99">ENGINE</text>
+    <text x="78" y="189">SUSPENSION</text>
+    <text x="368" y="335">CHASSIS</text>
+  </g>
+
+  <circle cx="330" cy="145" r="4" fill="rgba(255,255,255,.95)"/>
+  <circle cx="205" cy="185" r="4" fill="rgba(255,255,255,.95)"/>
+  <circle cx="360" cy="285" r="4" fill="rgba(255,255,255,.95)"/>
+</svg>

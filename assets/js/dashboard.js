@@ -1,0 +1,470 @@
+/* ==========================================================================
+   ChassisLearnAr — Dashboard logic
+   ========================================================================== */
+
+import { requireAuth, signOut } from "./auth-guard.js";
+import { supabase, isSupabaseConfigured } from "./supabase-client.js";
+import { getDemoDashboard } from "./demo-data.js";
+import {
+  qs,
+  qsa,
+  initLucide,
+  initSidebar,
+  initDropdown,
+  initSoonLinks,
+  showToast,
+  getGreeting,
+  getInitials,
+  formatNumber,
+  relativeTime,
+  firstName,
+  escapeHtml,
+  renderAvatar,
+} from "./ui.js";
+
+const session = await requireAuth();
+
+if (session) {
+  await initDashboard(session);
+}
+
+/* --------------------------------------------------------------------------
+   Init
+   -------------------------------------------------------------------------- */
+
+async function initDashboard(authSession) {
+  const profile = authSession.profile;
+  const displayName = profile.nama_lengkap || "Siswa";
+  const kelas =
+    profile.kelas_nama ||
+    (typeof profile.kelas === "string" ? profile.kelas : profile.kelas?.nama) ||
+    "Kelas belum diatur";
+  const roleLabel = profile.role === "guru" ? "Guru" : "Siswa";
+
+  document.title = `Dashboard — ${displayName} | ChassisLearnAr`;
+
+  setText("#greeting", getGreeting());
+  setText("#hero-name", firstName(displayName));
+  setText("#hero-kelas", kelas);
+  setText("#sidebar-name", displayName);
+  setText("#sidebar-role", `${roleLabel} · ${kelas}`);
+  setText("#topbar-name", displayName);
+  setText("#topbar-role", roleLabel);
+  setText("#dropdown-name", displayName);
+  setText("#dropdown-email", profile.email || "");
+
+  const demoBadge = qs("#demo-badge");
+  if (demoBadge) demoBadge.hidden = !authSession.demo;
+
+  const adminNav = qs("#admin-nav");
+  if (adminNav) adminNav.hidden = profile.role !== "guru";
+
+  renderAvatar(qs("#sidebar-avatar"), profile);
+  renderAvatar(qs("#topbar-avatar"), profile);
+
+  const data = await loadDashboardData(authSession);
+
+  renderStats(data.stats);
+  renderContinue(data.continueLearning);
+  renderLeaderboard(data.leaderboard, profile.id);
+  renderActivities(data.activities);
+
+  setText(
+    "#hero-streak",
+    data.stats.streak > 0
+      ? `${data.stats.streak} hari beruntun`
+      : "Mulai streak hari ini"
+  );
+
+  initLucide();
+  initSidebar();
+  initDropdown(qs("#profile-trigger"), qs("#profile-dropdown"));
+  initSoonLinks();
+  bindLogout();
+  bindSearch();
+  showWelcome(authSession, data);
+}
+
+/* --------------------------------------------------------------------------
+   Data
+   -------------------------------------------------------------------------- */
+
+async function loadDashboardData(authSession) {
+  const profile = authSession.profile;
+  const fallback = getDemoDashboard(profile);
+
+  if (authSession.demo || !isSupabaseConfigured || !supabase) {
+    return fallback;
+  }
+
+  try {
+    const myKoin = Number(profile.koin) || 0;
+
+    const [materiRes, progressRes, hasilRes, leaderRes, rankRes] =
+      await Promise.all([
+        supabase
+          .from("materi")
+          .select("id, judul, kategori, deskripsi, urutan", { count: "exact" })
+          .eq("published", true)
+          .order("urutan", { ascending: true }),
+        supabase
+          .from("progress_materi")
+          .select("materi_id, selesai")
+          .eq("user_id", profile.id),
+        supabase
+          .from("hasil_kuis")
+          .select(
+            "id, skor, total_poin, waktu_selesai, kuis:kuis_id(judul)"
+          )
+          .eq("user_id", profile.id)
+          .order("waktu_selesai", { ascending: false })
+          .limit(6),
+        supabase
+          .from("leaderboard")
+          .select("id, nama_lengkap, koin, xp, level, kelas", {
+            count: "exact",
+          })
+          .order("koin", { ascending: false })
+          .order("xp", { ascending: false })
+          .limit(5),
+        supabase
+          .from("leaderboard")
+          .select("id", { count: "exact", head: true })
+          .gt("koin", myKoin),
+      ]);
+
+    if (materiRes.error) throw materiRes.error;
+    if (progressRes.error) throw progressRes.error;
+    if (hasilRes.error) throw hasilRes.error;
+    if (leaderRes.error) throw leaderRes.error;
+    if (rankRes.error) throw rankRes.error;
+
+    const materiList = materiRes.data || [];
+    const progressList = progressRes.data || [];
+    const hasilList = hasilRes.data || [];
+    const leaderList = leaderRes.data || [];
+    const totalSiswa = leaderRes.count || leaderList.length;
+
+    const completedIds = new Set(
+      progressList.filter((item) => item.selesai).map((item) => item.materi_id)
+    );
+
+    const totalMateri = materiList.length;
+    const materiSelesai = completedIds.size;
+
+    const rataSkor = hasilList.length
+      ? Math.round(
+          hasilList.reduce((sum, item) => {
+            const percent = item.total_poin
+              ? (item.skor / item.total_poin) * 100
+              : item.skor;
+            return sum + percent;
+          }, 0) / hasilList.length
+        )
+      : 0;
+
+    const leaderboard = leaderList.map((row, index) => ({
+      id: row.id,
+      nama: row.nama_lengkap || "Siswa",
+      kelas: row.kelas || "Siswa",
+      koin: row.koin || 0,
+      rank: index + 1,
+    }));
+
+    const myRank =
+      profile.role === "guru" ? null : (rankRes.count || 0) + 1;
+
+    const nextMateri = materiList.find(
+      (materi) => !completedIds.has(materi.id)
+    );
+
+    const continueLearning = nextMateri
+      ? {
+          kategori: nextMateri.kategori || "Materi Chassis",
+          judul: nextMateri.judul,
+          deskripsi:
+            nextMateri.deskripsi ||
+            "Lanjutkan materi ini untuk menambah pemahamanmu.",
+          progress: totalMateri
+            ? Math.round((materiSelesai / totalMateri) * 100)
+            : 0,
+          footLabel: `${materiSelesai} dari ${totalMateri} materi selesai`,
+        }
+      : totalMateri
+        ? {
+            kategori: "Semua materi",
+            judul: "Semua materi sudah selesai",
+            deskripsi:
+              "Hebat! Kamu sudah menyelesaikan seluruh materi yang tersedia.",
+            progress: 100,
+            footLabel: `${totalMateri} dari ${totalMateri} materi selesai`,
+          }
+        : null;
+
+    const activities = hasilList.map((item) => ({
+      icon: "circle-check",
+      tone: "green",
+      title: `Menyelesaikan kuis ${item.kuis?.judul || "Sistem Chassis"}`,
+      detail: `Skor ${Math.round(
+        item.total_poin ? (item.skor / item.total_poin) * 100 : item.skor
+      )} · ${relativeTime(item.waktu_selesai)}`,
+      badge: null,
+    }));
+
+    return {
+      stats: {
+        materiSelesai,
+        totalMateri,
+        rataSkor,
+        koin: Number(profile.koin) || 0,
+        peringkat: myRank || "-",
+        totalSiswa,
+        streak: 0,
+        materiTrend: totalMateri
+          ? `${Math.max(totalMateri - materiSelesai, 0)} materi tersisa`
+          : "Belum ada materi",
+        skorTrend: hasilList.length ? "Rata-rata kuis" : "Belum ada kuis",
+        koinTrend: "Total koin",
+        peringkatTrend: `dari ${totalSiswa} siswa`,
+      },
+      continueLearning,
+      leaderboard,
+      activities,
+    };
+  } catch (error) {
+    console.warn(
+      "[ChassisLearnAr] Data dashboard belum siap, memakai data contoh:",
+      error
+    );
+    return { ...fallback, fallback: true };
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Renderers
+   -------------------------------------------------------------------------- */
+
+function renderStats(stats) {
+  const materi = qs("#stat-materi");
+  if (materi) {
+    materi.innerHTML = `${stats.materiSelesai}<span>/${stats.totalMateri}</span>`;
+  }
+
+  setText("#stat-skor", stats.rataSkor);
+  setText("#stat-koin", formatNumber(stats.koin));
+  setText(
+    "#stat-peringkat",
+    stats.peringkat === "-" ? "-" : `#${stats.peringkat}`
+  );
+
+  setText("#stat-materi-trend", stats.materiTrend || "");
+  setText("#stat-skor-trend", stats.skorTrend || "");
+  setText("#stat-koin-trend", stats.koinTrend || "");
+  setText("#stat-peringkat-trend", stats.peringkatTrend || "");
+}
+
+function renderContinue(data) {
+  const card = qs("#continue-card");
+  if (!card) return;
+
+  if (!data) {
+    card.innerHTML = `
+      <div class="panel__head">
+        <div>
+          <h2>Lanjut Belajar</h2>
+          <p>Materi yang terakhir kamu buka.</p>
+        </div>
+      </div>
+      <div class="empty-state">
+        <span class="empty-state__icon"><i data-lucide="book-open"></i></span>
+        <strong>Materi belum tersedia</strong>
+        <p>Materi akan muncul di sini setelah guru menambahkannya.</p>
+      </div>
+    `;
+    initLucide();
+    return;
+  }
+
+  setText("#continue-kategori", data.kategori);
+  setText("#continue-judul", data.judul);
+  setText("#continue-deskripsi", data.deskripsi);
+  setText("#continue-foot-label", data.footLabel);
+
+  const progress = qs("#continue-progress");
+  if (progress) progress.style.width = `${Math.max(0, Math.min(100, data.progress))}%`;
+
+  setText(
+    "#continue-percent",
+    data.progress >= 100
+      ? "Selesai"
+      : data.progress > 0
+        ? `${data.progress}% selesai`
+        : "Belum dimulai"
+  );
+}
+
+function renderLeaderboard(rows, profileId) {
+  const list = qs("#leaderboard");
+  if (!list) return;
+
+  if (!rows || !rows.length) {
+    list.innerHTML = `
+      <li class="empty-state">
+        <span class="empty-state__icon"><i data-lucide="trophy"></i></span>
+        <strong>Belum ada peringkat</strong>
+        <p>Leaderboard akan muncul setelah siswa mulai belajar.</p>
+      </li>
+    `;
+    initLucide();
+    return;
+  }
+
+  list.innerHTML = rows
+    .map((row, index) => {
+      const rank = row.rank || index + 1;
+      const isMe = row.id === profileId;
+      const rankClass = rank <= 3 ? ` leader-rank--${rank}` : "";
+
+      return `
+        <li class="leader-row${isMe ? " is-me" : ""}">
+          <span class="leader-rank${rankClass}">${rank}</span>
+          <span class="avatar avatar--sm">${escapeHtml(
+            getInitials(row.nama)
+          )}</span>
+          <div class="leader-info">
+            <strong>${escapeHtml(row.nama)}${
+              isMe ? ' <span class="you">Kamu</span>' : ""
+            }</strong>
+            <span>${escapeHtml(row.kelas || "Siswa")}</span>
+          </div>
+          <span class="leader-coins">
+            <i data-lucide="coins"></i>${formatNumber(row.koin)}
+          </span>
+        </li>
+      `;
+    })
+    .join("");
+
+  initLucide();
+}
+
+function renderActivities(rows) {
+  const list = qs("#activity-list");
+  if (!list) return;
+
+  if (!rows || !rows.length) {
+    list.innerHTML = `
+      <li class="empty-state">
+        <span class="empty-state__icon"><i data-lucide="sparkles"></i></span>
+        <strong>Belum ada aktivitas</strong>
+        <p>Mulai materi atau kuis pertamamu untuk melihat progres di sini.</p>
+      </li>
+    `;
+    initLucide();
+    return;
+  }
+
+  list.innerHTML = rows
+    .map(
+      (row) => `
+        <li class="activity-row">
+          <span class="activity-icon activity-icon--${row.tone || "blue"}">
+            <i data-lucide="${row.icon || "circle-check"}"></i>
+          </span>
+          <div class="activity-info">
+            <strong>${escapeHtml(row.title)}</strong>
+            <span>${escapeHtml(row.detail)}</span>
+          </div>
+          ${
+            row.badge
+              ? `<span class="badge badge--soft">${escapeHtml(row.badge)}</span>`
+              : ""
+          }
+        </li>
+      `
+    )
+    .join("");
+
+  initLucide();
+}
+
+/* --------------------------------------------------------------------------
+   Interactions
+   -------------------------------------------------------------------------- */
+
+function bindLogout() {
+  qsa("#logout-btn, #sidebar-logout").forEach((button) => {
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      await signOut();
+    });
+  });
+}
+
+function bindSearch() {
+  const search = qs("#global-search");
+  if (!search) return;
+
+  search.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+
+    const keyword = search.value.trim();
+    if (!keyword) return;
+
+    showToast(
+      `Pencarian "${keyword}" akan aktif setelah halaman materi dibuat.`,
+      "info"
+    );
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+      event.preventDefault();
+      search.focus();
+      search.select();
+    }
+  });
+}
+
+function showWelcome(authSession, data) {
+  const params = new URLSearchParams(location.search);
+
+  if (params.has("welcome") && !authSession.demo) {
+    showToast(
+      `Email berhasil diverifikasi. Selamat datang, ${firstName(
+        authSession.profile.nama_lengkap
+      )}!`,
+      "success",
+      5000
+    );
+    return;
+  }
+
+  if (data.fallback) {
+    showToast(
+      "Data dashboard masih contoh karena tabel Supabase belum siap. Jalankan schema.sql terlebih dahulu.",
+      "info",
+      6000
+    );
+    return;
+  }
+
+  if (authSession.demo && !sessionStorage.getItem("cla_demo_notice")) {
+    sessionStorage.setItem("cla_demo_notice", "1");
+    showToast(
+      "Mode demo aktif — data yang tampil adalah contoh. Isi config.js untuk terhubung ke Supabase.",
+      "info",
+      5500
+    );
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Helpers
+   -------------------------------------------------------------------------- */
+
+function setText(selector, value) {
+  const element = qs(selector);
+  if (element) element.textContent = value ?? "";
+}
