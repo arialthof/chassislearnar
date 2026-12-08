@@ -35,8 +35,14 @@ const switchText = qs("#auth-switch-text");
 const switchButton = qs("#auth-switch-btn");
 const alertBox = qs("#auth-alert");
 const demoNote = qs("#demo-note");
+const verificationPanel = qs("#verification-panel");
+const verificationEmailSlot = qs("#verification-email");
+const resendButton = qs("#resend-verification");
+const resendStatus = qs("#resend-status");
 
 let redirecting = false;
+let verificationEmail = "";
+let resendTimer = null;
 
 /* --------------------------------------------------------------------------
    Init
@@ -49,6 +55,7 @@ async function init() {
   bindTabs();
   bindLogin();
   bindRegister();
+  bindResendVerification();
   bindForgotPassword();
   bindResetPassword();
   bindDemo();
@@ -124,7 +131,10 @@ function switchTab(tab, { updateHash = true, keepAlert = false } = {}) {
     switchButton.dataset.switch = isRegister ? "login" : "register";
   }
 
-  if (!keepAlert) clearAuthAlert();
+  if (!keepAlert) {
+    clearAuthAlert();
+    hideVerificationPanel();
+  }
 
   if (updateHash) {
     history.replaceState(null, "", isRegister ? "#daftar" : "#masuk");
@@ -162,6 +172,133 @@ function clearAuthAlert() {
   if (!alertBox) return;
   alertBox.hidden = true;
   alertBox.textContent = "";
+}
+
+/* --------------------------------------------------------------------------
+   Email verification panel
+   -------------------------------------------------------------------------- */
+
+function showVerificationPanel(email) {
+  verificationEmail = email;
+  clearAuthAlert();
+
+  if (!verificationPanel) {
+    showAuthAlert(
+      `Kami mengirim link verifikasi ke ${email}. Cek inbox dan folder spam sebelum masuk.`,
+      "success"
+    );
+    return;
+  }
+
+  if (verificationEmailSlot) verificationEmailSlot.textContent = email;
+  clearResendStatus();
+  resetResendButton();
+  verificationPanel.hidden = false;
+  initLucide();
+  verificationPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function hideVerificationPanel() {
+  if (!verificationPanel) return;
+  verificationPanel.hidden = true;
+  verificationEmail = "";
+  clearResendStatus();
+  resetResendButton();
+}
+
+function bindResendVerification() {
+  if (!resendButton) return;
+
+  resendButton.addEventListener("click", async () => {
+    if (!verificationEmail) {
+      showAuthAlert(
+        "Email verifikasi tidak ditemukan. Silakan masuk terlebih dahulu.",
+        "error"
+      );
+      return;
+    }
+
+    if (!isSupabaseConfigured || !supabase) {
+      showResendStatus(
+        "Mode demo aktif: email verifikasi tidak benar-benar dikirim.",
+        "info"
+      );
+      return;
+    }
+
+    let cooldown = 0;
+    setButtonLoading(resendButton, true, "Mengirim...");
+
+    try {
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: verificationEmail,
+        options: {
+          emailRedirectTo: new URL("index.html?verified=1", location.href).href,
+        },
+      });
+
+      if (error) throw error;
+
+      showResendStatus(
+        "Email verifikasi dikirim ulang. Cek inbox dan folder spam Anda.",
+        "success"
+      );
+      cooldown = 60;
+    } catch (error) {
+      showResendStatus(mapAuthError(error), "error");
+      if (isRateLimitError(error)) cooldown = 60;
+    } finally {
+      setButtonLoading(resendButton, false);
+    }
+
+    if (cooldown) startResendCooldown(cooldown);
+  });
+}
+
+function startResendCooldown(seconds) {
+  if (!resendButton) return;
+
+  window.clearInterval(resendTimer);
+  let remaining = seconds;
+  resendButton.disabled = true;
+  resendButton.textContent = `Kirim ulang dalam ${remaining} dtk`;
+
+  resendTimer = window.setInterval(() => {
+    remaining -= 1;
+
+    if (remaining <= 0) {
+      window.clearInterval(resendTimer);
+      resendTimer = null;
+      resendButton.disabled = false;
+      resendButton.textContent = "Kirim ulang email verifikasi";
+      return;
+    }
+
+    resendButton.textContent = `Kirim ulang dalam ${remaining} dtk`;
+  }, 1000);
+}
+
+function resetResendButton() {
+  window.clearInterval(resendTimer);
+  resendTimer = null;
+
+  if (!resendButton) return;
+  resendButton.disabled = false;
+  resendButton.textContent = "Kirim ulang email verifikasi";
+}
+
+function showResendStatus(message, type = "info") {
+  if (!resendStatus) return;
+  resendStatus.className = `auth-verification__status auth-verification__status--${type}`;
+  resendStatus.textContent = message;
+  resendStatus.hidden = false;
+}
+
+function clearResendStatus() {
+  if (!resendStatus) return;
+  resendStatus.hidden = true;
+  resendStatus.textContent = "";
 }
 
 /* --------------------------------------------------------------------------
@@ -222,7 +359,15 @@ function bindLogin() {
       showToast("Berhasil masuk. Mengarahkan ke dashboard...", "success");
       redirectToDashboard();
     } catch (error) {
-      showAuthAlert(mapAuthError(error.message), "error");
+      if (isEmailNotConfirmedError(error)) {
+        showVerificationPanel(email);
+        showResendStatus(
+          "Email belum diverifikasi. Klik tombol di bawah untuk mengirim ulang email verifikasi.",
+          "info"
+        );
+      } else {
+        showAuthAlert(mapAuthError(error), "error");
+      }
     } finally {
       setButtonLoading(submit, false);
     }
@@ -338,6 +483,21 @@ function bindRegister() {
 
       if (error) throw error;
 
+      // Supabase mengembalikan identities kosong untuk email yang sudah
+      // terdaftar (agar tidak membocorkan status akun). Tampilkan arahan masuk.
+      if (
+        Array.isArray(data.user?.identities) &&
+        data.user.identities.length === 0
+      ) {
+        switchTab("login", { updateHash: false, keepAlert: true });
+        showAuthAlert(
+          "Email ini sudah terdaftar. Silakan masuk. Jika lupa password, gunakan tombol Lupa password.",
+          "info"
+        );
+        qs("#login-email", loginForm).value = email;
+        return;
+      }
+
       if (data.session) {
         showToast("Akun berhasil dibuat. Selamat datang!", "success");
         redirectToDashboard();
@@ -345,15 +505,16 @@ function bindRegister() {
       }
 
       switchTab("login", { updateHash: false, keepAlert: true });
-      showAuthAlert(
-        "Akun berhasil dibuat. Kami mengirim link verifikasi ke email Anda. Cek inbox (dan folder spam) sebelum masuk.",
-        "success"
-      );
+      showVerificationPanel(email);
       qs("#login-email", loginForm).value = email;
       passwordInput.value = "";
       confirmInput.value = "";
     } catch (error) {
-      showAuthAlert(mapAuthError(error.message), "error");
+      showAuthAlert(mapAuthError(error), "error");
+
+      if (isAlreadyRegisteredError(error)) {
+        qs("#login-email", loginForm).value = email;
+      }
     } finally {
       setButtonLoading(submit, false);
     }
@@ -366,7 +527,7 @@ function registerDemoAccount({ nama, email, kelas }) {
     nama_lengkap: nama,
     email,
     role: "siswa",
-    kelas: kelas || "XI TKRO 1",
+    kelas: kelas || "XI TKR 1",
     koin: 1250,
     xp: 1420,
     level: 4,
@@ -478,7 +639,7 @@ function bindForgotPassword() {
         "success"
       );
     } catch (error) {
-      showToast(mapAuthError(error.message), "error");
+      showToast(mapAuthError(error), "error");
     } finally {
       setButtonLoading(submit, false);
     }
@@ -530,7 +691,7 @@ function bindResetPassword() {
         "success"
       );
     } catch (error) {
-      showAuthAlert(mapAuthError(error.message), "error");
+      showAuthAlert(mapAuthError(error), "error");
     } finally {
       setButtonLoading(submit, false);
     }
@@ -576,7 +737,7 @@ function buildDemoProfile(email) {
     nama_lengkap: local || "Siswa Demo",
     email,
     role: "siswa",
-    kelas: "XI TKRO 1",
+    kelas: "XI TKR 1",
     koin: 1250,
     xp: 1420,
     level: 4,
@@ -592,7 +753,14 @@ async function populateKelas() {
   const select = qs("#register-kelas");
   if (!select) return;
 
-  const fallback = ["X TKRO 1", "XI TKRO 1", "XII TKRO 1"];
+  const fallback = [
+    "X TKR 1",
+    "X TKR 2",
+    "XI TKR 1",
+    "XI TKR 2",
+    "XII TKR 1",
+    "XII TKR 2",
+  ];
 
   const applyOptions = (items) => {
     select.innerHTML =
@@ -714,32 +882,132 @@ function redirectToDashboard(welcome = false) {
   location.replace(`dashboard.html${welcome ? "?welcome=1" : ""}`);
 }
 
-function mapAuthError(message = "") {
-  const text = String(message).toLowerCase();
+function authErrorText(error) {
+  if (!error) return "";
+  if (typeof error === "string") return error.toLowerCase();
+  return `${error.code || ""} ${error.message || ""}`.toLowerCase();
+}
 
-  if (text.includes("invalid login credentials")) {
+function isEmailNotConfirmedError(error) {
+  const text = authErrorText(error);
+  return (
+    text.includes("email_not_confirmed") ||
+    text.includes("email not confirmed")
+  );
+}
+
+function isAlreadyRegisteredError(error) {
+  const text = authErrorText(error);
+  return (
+    text.includes("user_already_exists") ||
+    text.includes("user already registered") ||
+    text.includes("email_exists")
+  );
+}
+
+function isRateLimitError(error) {
+  const text = authErrorText(error);
+  return (
+    error?.status === 429 ||
+    text.includes("over_email_send_rate_limit") ||
+    text.includes("rate limit") ||
+    text.includes("too many requests") ||
+    text.includes("over_request_rate_limit")
+  );
+}
+
+function mapAuthError(error) {
+  const text = authErrorText(error);
+  const fallback = typeof error === "string" ? error : error?.message || "";
+
+  // Batas email bawaan Supabase (2 email/jam) dibedakan dari rate limit umum.
+  if (
+    text.includes("over_email_send_rate_limit") ||
+    text.includes("email rate limit exceeded")
+  ) {
+    return "Email verifikasi belum bisa dikirim karena batas email bawaan Supabase (maksimal 2 email/jam). Tunggu sekitar satu jam lalu coba lagi. Untuk pemakaian nyata, guru/admin perlu mengaktifkan SMTP kustom.";
+  }
+
+  if (
+    text.includes("email_address_not_authorized") ||
+    text.includes("email address not authorized")
+  ) {
+    return "Email tujuan belum diizinkan oleh server email Supabase. Tanpa SMTP kustom, verifikasi hanya bisa dikirim ke email anggota project. Hubungi guru/admin.";
+  }
+
+  if (
+    error?.status === 429 ||
+    text.includes("over_request_rate_limit") ||
+    text.includes("too many requests") ||
+    text.includes("rate limit")
+  ) {
+    return "Terlalu banyak percobaan. Tunggu beberapa menit lalu coba lagi.";
+  }
+
+  if (
+    text.includes("invalid_credentials") ||
+    text.includes("invalid login credentials")
+  ) {
     return "Email atau password salah.";
   }
-  if (text.includes("email not confirmed")) {
-    return "Email belum diverifikasi. Silakan cek inbox Anda.";
+
+  if (
+    text.includes("email_not_confirmed") ||
+    text.includes("email not confirmed")
+  ) {
+    return "Email belum diverifikasi. Cek inbox Anda atau kirim ulang email verifikasi dari panel di atas.";
   }
-  if (text.includes("user already registered")) {
-    return "Email sudah terdaftar. Silakan masuk.";
+
+  if (
+    text.includes("user_already_exists") ||
+    text.includes("user already registered") ||
+    text.includes("email_exists")
+  ) {
+    return "Email sudah terdaftar. Silakan masuk, atau gunakan tombol Lupa password.";
   }
-  if (text.includes("password should be at least")) {
-    return "Password minimal 6 karakter.";
+
+  if (
+    text.includes("weak_password") ||
+    text.includes("password should be at least") ||
+    text.includes("password is too weak")
+  ) {
+    return "Password terlalu lemah. Gunakan minimal 6 karakter.";
   }
-  if (text.includes("unable to validate email")) {
-    return "Format email tidak valid.";
+
+  if (
+    text.includes("same_password") ||
+    text.includes("should be different from the old password")
+  ) {
+    return "Password baru harus berbeda dari password sebelumnya.";
   }
-  if (text.includes("rate limit") || text.includes("too many requests")) {
-    return "Terlalu banyak percobaan. Coba lagi beberapa saat.";
-  }
-  if (text.includes("signup is disabled")) {
+
+  if (text.includes("signup_disabled") || text.includes("signup is disabled")) {
     return "Pendaftaran akun sedang dinonaktifkan.";
   }
 
-  return message || "Terjadi kesalahan. Silakan coba lagi.";
+  if (
+    text.includes("email_provider_disabled") ||
+    text.includes("email logins are disabled")
+  ) {
+    return "Pendaftaran dan masuk lewat email sedang dinonaktifkan.";
+  }
+
+  if (
+    text.includes("unable to validate email") ||
+    text.includes("validation_failed")
+  ) {
+    return "Format email tidak valid.";
+  }
+
+  if (
+    text.includes("failed to fetch") ||
+    text.includes("networkerror") ||
+    text.includes("load failed")
+  ) {
+    return "Tidak dapat terhubung ke server. Periksa koneksi internet lalu coba lagi.";
+  }
+
+  return fallback || "Terjadi kesalahan. Silakan coba lagi.";
 }
 
 init().catch((error) => {

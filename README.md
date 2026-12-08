@@ -14,8 +14,9 @@ Yang sudah tersedia:
 - Mode demo tanpa backend sehingga UI bisa langsung dicoba.
 - Dashboard siswa: sapaan, statistik belajar, akses cepat, lanjut belajar,
   leaderboard, dan aktivitas terbaru.
-- Integrasi awal Supabase Auth: daftar, masuk, verifikasi email, lupa password,
-  dan reset password.
+- Integrasi Supabase Auth: daftar, masuk, verifikasi email, lupa password, dan
+  reset password. Pendaftaran menampilkan pesan error yang jelas serta tombol
+  kirim ulang email verifikasi.
 - Skema database Supabase lengkap dengan Row Level Security (RLS) untuk
   `profiles`, `kelas`, `materi`, `kuis`, `soal`, `hasil_kuis`,
   `progress_materi`, dan `game_progress`.
@@ -34,7 +35,8 @@ notifikasi "segera hadir".
 ## Menjalankan Secara Lokal
 
 Karena memakai ES Modules, website harus dibuka lewat server lokal, bukan
-dengan klik dua kali file `index.html`.
+dengan klik dua kali file `index.html`. Jika dibuka lewat `file://`, halaman
+akan menampilkan peringatan kuning dan form daftar maupun masuk tidak berfungsi.
 
 ```bash
 cd chassislearnar
@@ -64,8 +66,27 @@ Gunakan tombol **Isi akun demo** di halaman login untuk mencoba lebih cepat.
 ## Menghubungkan Supabase
 
 1. Buat project baru di <https://supabase.com/dashboard>.
-2. Jalankan isi `supabase/schema.sql` di **SQL Editor**. File ini membuat tabel,
-   trigger, view, kebijakan RLS, dan data kelas contoh.
+2. Terapkan skema database. Pilih **salah satu**:
+
+   **Via Supabase CLI (disarankan)**
+
+   ```bash
+   cd chassislearnar
+   supabase login          # sekali saja per mesin
+   supabase link --project-ref <project-ref>
+   supabase db push
+   ```
+
+   Migration ada di `supabase/migrations/` dan membuat tabel, trigger, view,
+   kebijakan RLS, serta data 6 kelas (2 kelas per angkatan X, XI, XII).
+   Nama kelas memakai **TKR** (X TKR 1, X TKR 2, dst.), sedangkan nama
+   jurusan tetap **TKRO** (Teknik Kendaraan Ringan Otomotif).
+
+   **Via SQL Editor**
+
+   Buka **SQL Editor → New query**, tempel seluruh isi file terbaru di
+   `supabase/migrations/`, lalu klik **Run**.
+
 3. Buka **Authentication → Providers → Email**, aktifkan **Confirm email**.
 4. Buka **Authentication → URL Configuration**:
    - **Site URL**: `http://localhost:5500`
@@ -85,6 +106,50 @@ Gunakan tombol **Isi akun demo** di halaman login untuk mencoba lebih cepat.
 
 > Anon key memang aman dipublikasikan selama RLS aktif. Jangan pernah menaruh
 > `service_role` key di file frontend.
+
+### Email Verifikasi & SMTP (Brevo)
+
+Pengirim email bawaan Supabase hanya boleh dipakai untuk pengujian:
+
+- Maksimal **2 email per jam** per project.
+- Hanya bisa mengirim ke alamat yang terdaftar sebagai **member project**.
+
+Untuk siswa umum, wajib memakai **custom SMTP**. Tanpa itu pendaftaran akan
+gagal dengan error `429 over_email_send_rate_limit` atau
+`email_address_not_authorized`.
+
+Langkah mengaktifkan Brevo:
+
+1. Buat akun di <https://www.brevo.com/>.
+2. Verifikasi alamat pengirim di **Senders & IP → Senders**. Untuk produksi,
+   sebaiknya verifikasi domain sekolah sekaligus (SPF/DKIM).
+3. Buka **SMTP & API → SMTP**, lalu catat:
+   - Host: `smtp-relay.brevo.com`
+   - Port: `587`
+   - Login: email akun Brevo
+   - Password: **SMTP key** (bukan password akun Brevo)
+4. Di Supabase, buka **Authentication → SMTP Settings**
+   (`https://supabase.com/dashboard/project/cdvwqqfajsvnghljvequ/auth/smtp`),
+   lalu:
+   - Aktifkan **Custom SMTP**
+   - Isi host, port, username, dan password dari langkah 3
+   - **Sender name**: `ChassisLearnAr`
+   - **Sender email**: alamat yang sudah diverifikasi di Brevo
+   - Simpan
+5. Klik **Send test email** dan pastikan email masuk.
+6. Daftar akun baru dari website, cek inbox/spam, klik link verifikasi, lalu
+   masuk.
+
+Catatan:
+
+- Kredensial SMTP hanya disimpan di dashboard Supabase. Jangan menaruhnya di
+  `config.js`, frontend, atau repo.
+- Setelah custom SMTP aktif, batas 2 email/jam tidak berlaku. Batas mengikuti
+  kuota Brevo (gratis 300 email/hari).
+- Supabase menerapkan batas awal 30 email/jam setelah SMTP kustom aktif. Batas
+  ini bisa diubah di **Authentication → Rate Limits**.
+- Error `email_address_not_authorized` berarti alamat tujuan belum diizinkan
+  oleh pengirim bawaan Supabase.
 
 ### Membuat Akun Guru
 
@@ -123,7 +188,8 @@ chassislearnar/
 │       ├── demo-data.js        # Data contoh dashboard
 │       └── dashboard.js        # Logika dashboard
 ├── supabase/
-│   └── schema.sql              # Skema database + RLS + seed kelas
+│   ├── config.toml             # Konfigurasi project Supabase lokal
+│   └── migrations/             # Skema database + RLS + seed kelas
 └── admin/                      # Rencana panel guru
 ```
 
@@ -138,6 +204,12 @@ chassislearnar/
   `koin`, `xp`, `level`, dan `kelas_id` miliknya sendiri.
 - Leaderboard memakai view `public.leaderboard` yang hanya mengekspos kolom
   publik (tanpa email).
+- View `leaderboard` dan `soal_siswa` sengaja berjalan sebagai *security
+  definer* agar siswa bisa membaca kolom aman dari tabel yang dilindungi RLS.
+  Keduanya tidak mengekspos email, kunci jawaban, atau data pribadi lain.
+  Supabase linter akan menandai keduanya; ini disengaja.
+- `is_guru()` tetap dapat dipanggil role `authenticated` karena dipakai di
+  dalam policy RLS. Fungsi trigger internal sudah dicabut dari akses RPC.
 
 ## Deploy ke GitHub Pages
 

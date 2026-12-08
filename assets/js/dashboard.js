@@ -443,7 +443,7 @@ function showWelcome(authSession, data) {
 
   if (data.fallback) {
     showToast(
-      "Data dashboard masih contoh karena tabel Supabase belum siap. Jalankan schema.sql terlebih dahulu.",
+      "Data dashboard masih contoh karena tabel Supabase belum siap. Terapkan migrasi database (supabase db push) terlebih dahulu.",
       "info",
       6000
     );

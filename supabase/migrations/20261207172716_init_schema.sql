@@ -1,10 +1,15 @@
 -- ============================================================================
--- ChassisLearnAr — Supabase schema
+-- ChassisLearnAr — Supabase schema (initial migration)
 -- ----------------------------------------------------------------------------
--- Jalankan seluruh file ini di Supabase Dashboard > SQL Editor.
+-- Dijalankan dengan Supabase CLI:
+--   supabase link --project-ref <project-ref>
+--   supabase db push
+--
+-- Atau, jika tidak memakai CLI, buka Supabase Dashboard > SQL Editor dan
+-- tempel seluruh isi file ini. Pilih salah satu, jangan keduanya.
 -- Aman dijalankan ulang (idempotent) untuk sebagian besar objek.
 --
--- Setelah menjalankan file ini:
+-- Setelah schema diterapkan:
 -- 1. Authentication > Providers > Email: aktifkan "Confirm email".
 -- 2. Authentication > URL Configuration:
 --    - Site URL: http://localhost:5500 (atau URL GitHub Pages Anda)

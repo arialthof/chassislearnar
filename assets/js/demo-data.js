@@ -9,7 +9,7 @@ export function getDemoDashboard(profile = {}) {
   const kelas =
     profile.kelas_nama ||
     (typeof profile.kelas === "string" ? profile.kelas : profile.kelas?.nama) ||
-    "XI TKRO 1";
+    "XI TKR 1";
 
   return {
     stats: {
@@ -34,16 +34,16 @@ export function getDemoDashboard(profile = {}) {
       footLabel: "4 dari 9 halaman",
     },
     leaderboard: [
-      { id: "demo-1", nama: "Alya Putri", kelas: "XI TKRO 1", koin: 2140 },
-      { id: "demo-2", nama: "Bagas Saputra", kelas: "XI TKRO 2", koin: 1890 },
-      { id: "demo-3", nama: "Citra Lestari", kelas: "XI TKRO 1", koin: 1640 },
+      { id: "demo-1", nama: "Alya Putri", kelas: "XI TKR 1", koin: 2140 },
+      { id: "demo-2", nama: "Bagas Saputra", kelas: "XI TKR 2", koin: 1890 },
+      { id: "demo-3", nama: "Citra Lestari", kelas: "XI TKR 1", koin: 1640 },
       {
         id: profile.id || "demo-user",
         nama: name,
         kelas,
         koin: Number(profile.koin) || 1250,
       },
-      { id: "demo-5", nama: "Dimas Arya", kelas: "XI TKRO 3", koin: 980 },
+      { id: "demo-5", nama: "Dimas Arya", kelas: "XII TKR 2", koin: 980 },
     ],
     activities: [
       {

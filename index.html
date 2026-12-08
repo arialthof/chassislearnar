@@ -32,6 +32,44 @@
   </head>
 
   <body class="auth-page">
+    <!-- Peringatan hanya muncul jika halaman dibuka lewat file:// -->
+    <div class="protocol-warning" id="protocol-warning" role="alert" hidden>
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="24"
+        height="24"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+        <path d="M12 9v4" />
+        <path d="M12 17h.01" />
+      </svg>
+      <div>
+        <strong>Halaman ini harus dibuka lewat server lokal.</strong>
+        <p>
+          Jalankan <code>python3 -m http.server 5500</code> dari folder
+          <code>chassislearnar</code>, lalu buka
+          <a href="http://localhost:5500">http://localhost:5500</a>. Jika
+          dibuka langsung dari file, form daftar dan masuk tidak akan
+          berfungsi.
+        </p>
+      </div>
+    </div>
+    <script>
+      if (window.location.protocol === "file:") {
+        document.addEventListener("DOMContentLoaded", function () {
+          var warning = document.getElementById("protocol-warning");
+          if (warning) warning.hidden = false;
+        });
+      }
+    </script>
+
     <div class="auth-shell">
       <!-- ================================================================
            Panel visual (desktop)
@@ -170,6 +208,42 @@
           </div>
 
           <div class="auth-alert" id="auth-alert" role="status" hidden></div>
+
+          <section
+            class="auth-verification"
+            id="verification-panel"
+            role="status"
+            aria-live="polite"
+            hidden
+          >
+            <span class="auth-verification__icon" aria-hidden="true">
+              <i data-lucide="mail-check"></i>
+            </span>
+            <div class="auth-verification__body">
+              <strong>Cek email Anda</strong>
+              <p>
+                Kami mengirim link verifikasi ke
+                <strong id="verification-email"></strong>. Klik link tersebut
+                sebelum masuk.
+              </p>
+              <p class="auth-verification__hint">
+                Tidak menemukan email? Cek folder spam, lalu kirim ulang.
+              </p>
+              <button
+                type="button"
+                class="btn btn-outline btn-sm"
+                id="resend-verification"
+              >
+                Kirim ulang email verifikasi
+              </button>
+              <small
+                class="auth-verification__status"
+                id="resend-status"
+                aria-live="polite"
+                hidden
+              ></small>
+            </div>
+          </section>
 
           <!-- Login ------------------------------------------------------ -->
           <form id="login-form" class="auth-form" novalidate>

@@ -7,6 +7,55 @@
   background: var(--sky-50);
 }
 
+/* Peringatan hanya tampil saat halaman dibuka lewat file:// */
+.protocol-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  padding: 0.85rem clamp(1rem, 3vw, 2rem);
+  border-bottom: 1px solid #fcd34d;
+  color: #92400e;
+  background: #fffbeb;
+  font-size: 0.8rem;
+  line-height: 1.55;
+}
+
+.protocol-warning[hidden] {
+  display: none;
+}
+
+.protocol-warning > svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin-top: 1px;
+  color: var(--warning);
+}
+
+.protocol-warning strong {
+  display: block;
+  font-size: 0.84rem;
+  font-weight: 800;
+}
+
+.protocol-warning p {
+  margin-top: 0.15rem;
+}
+
+.protocol-warning code {
+  padding: 0.05rem 0.3rem;
+  border-radius: 5px;
+  background: rgba(217, 119, 6, 0.12);
+  font-size: 0.92em;
+}
+
+.protocol-warning a {
+  color: #92400e;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .auth-shell {
   display: grid;
   min-height: 100dvh;
@@ -489,6 +538,94 @@
   background: var(--sky-50);
 }
 
+/* Panel verifikasi email setelah pendaftaran */
+.auth-verification {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  margin-bottom: 1rem;
+  padding: 0.85rem;
+  border: 1px solid #bbf7d0;
+  border-radius: 14px;
+  background: #f0fdf4;
+}
+
+.auth-verification[hidden] {
+  display: none;
+}
+
+.auth-verification__icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  place-items: center;
+  border-radius: 10px;
+  color: #15803d;
+  background: #dcfce7;
+}
+
+.auth-verification__icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.auth-verification__body {
+  min-width: 0;
+}
+
+.auth-verification__body > strong {
+  display: block;
+  color: #166534;
+  font-size: 0.84rem;
+  font-weight: 800;
+}
+
+.auth-verification__body p {
+  margin-top: 0.2rem;
+  color: #166534;
+  font-size: 0.76rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.auth-verification__body p strong {
+  font-weight: 800;
+}
+
+.auth-verification__body .auth-verification__hint {
+  color: var(--muted);
+  font-size: 0.7rem;
+}
+
+.auth-verification .btn {
+  margin-top: 0.6rem;
+}
+
+.auth-verification__status {
+  display: block;
+  margin-top: 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.auth-verification__status[hidden] {
+  display: none;
+}
+
+.auth-verification__status--success {
+  color: #15803d;
+}
+
+.auth-verification__status--error {
+  color: #b91c1c;
+}
+
+.auth-verification__status--info {
+  color: var(--sky-800);
+}
+
 /* Forms */
 .auth-form {
   display: grid;
@@ -712,6 +849,21 @@
   .auth-main {
     padding-right: 1rem;
     padding-left: 1rem;
+  }
+
+  .protocol-warning {
+    padding: 0.75rem 1rem;
+    font-size: 0.76rem;
+  }
+
+  .auth-verification {
+    gap: 0.55rem;
+    padding: 0.75rem;
+  }
+
+  .auth-verification__icon {
+    width: 30px;
+    height: 30px;
   }
 
   .auth-mobile-brand img {
