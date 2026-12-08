@@ -6,12 +6,14 @@ JavaScript murni tanpa framework, serta Supabase sebagai backend.
 
 > Mengenal, Memahami, dan Mempelajari Sistem Chassis
 
+**Live:** <https://arialthof.github.io/chassislearnar/>
+
 ## Status
 
 Yang sudah tersedia:
 
 - Halaman login dan daftar (split-screen di desktop, sederhana di ponsel).
-- Mode demo tanpa backend sehingga UI bisa langsung dicoba.
+- Mode demo opsional (nonaktif secara default karena Supabase sudah terhubung).
 - Dashboard siswa: sapaan, statistik belajar, akses cepat, lanjut belajar,
   leaderboard, dan aktivitas terbaru.
 - Integrasi Supabase Auth: daftar, masuk, verifikasi email, lupa password, dan
