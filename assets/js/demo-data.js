@@ -19,12 +19,12 @@ export function getDemoDashboard(profile = {}) {
       rataSkor: 86,
       koin: Number(profile.koin) || 1250,
       peringkat: 4,
-      totalSiswa: 32,
+      totalSiswa: 28,
       streak: 3,
       materiTrend: "2 minggu ini",
       skorTrend: "+4 poin",
       koinTrend: "+120 hari ini",
-      peringkatTrend: "dari 32 siswa",
+      peringkatTrend: "dari 28 siswa XI",
     },
     continueLearning: {
       kategori: "Sistem Suspensi",
@@ -44,7 +44,7 @@ export function getDemoDashboard(profile = {}) {
         kelas,
         koin: Number(profile.koin) || 1250,
       },
-      { id: "demo-5", nama: "Dimas Arya", kelas: "XII TKR 2", koin: 980 },
+      { id: "demo-5", nama: "Dimas Arya", kelas: "XI TKR 2", koin: 980 },
     ],
     activities: [
       {

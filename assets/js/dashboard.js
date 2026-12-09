@@ -24,6 +24,7 @@ import {
 } from "./ui.js";
 
 const DASHBOARD_DATA_TIMEOUT_MS = 10000;
+const KELAS_XI = ["XI TKR 1", "XI TKR 2"];
 
 initLucide();
 
@@ -121,50 +122,40 @@ async function loadDashboardData(authSession) {
     return getDemoDashboard(profile);
   }
 
-  const myKoin = Number(profile.koin) || 0;
-
-  const [materiRes, progressRes, hasilRes, leaderRes, rankRes] =
-    await Promise.all([
-      supabase
-        .from("materi")
-        .select("id, judul, kategori, deskripsi, urutan", { count: "exact" })
-        .eq("published", true)
-        .order("urutan", { ascending: true }),
-      supabase
-        .from("progress_materi")
-        .select("materi_id, selesai")
-        .eq("user_id", profile.id),
-      supabase
-        .from("hasil_kuis")
-        .select("id, skor, total_poin, waktu_selesai, kuis:kuis_id(judul)")
-        .eq("user_id", profile.id)
-        .order("waktu_selesai", { ascending: false })
-        .limit(6),
-      supabase
-        .from("leaderboard")
-        .select("id, nama_lengkap, koin, xp, level, kelas", {
-          count: "exact",
-        })
-        .order("koin", { ascending: false })
-        .order("xp", { ascending: false })
-        .limit(5),
-      supabase
-        .from("leaderboard")
-        .select("id", { count: "exact", head: true })
-        .gt("koin", myKoin),
-    ]);
+  const [materiRes, progressRes, hasilRes, leaderRes] = await Promise.all([
+    supabase
+      .from("materi")
+      .select("id, judul, kategori, deskripsi, urutan", { count: "exact" })
+      .eq("published", true)
+      .order("urutan", { ascending: true }),
+    supabase
+      .from("progress_materi")
+      .select("materi_id, selesai")
+      .eq("user_id", profile.id),
+    supabase
+      .from("hasil_kuis")
+      .select("id, skor, total_poin, waktu_selesai, kuis:kuis_id(judul)")
+      .eq("user_id", profile.id)
+      .order("waktu_selesai", { ascending: false })
+      .limit(6),
+    supabase
+      .from("leaderboard")
+      .select("id, nama_lengkap, koin, xp, level, kelas")
+      .in("kelas", KELAS_XI)
+      .order("koin", { ascending: false })
+      .order("xp", { ascending: false }),
+  ]);
 
   if (materiRes.error) throw materiRes.error;
   if (progressRes.error) throw progressRes.error;
   if (hasilRes.error) throw hasilRes.error;
   if (leaderRes.error) throw leaderRes.error;
-  if (rankRes.error) throw rankRes.error;
 
   const materiList = materiRes.data || [];
   const progressList = progressRes.data || [];
   const hasilList = hasilRes.data || [];
-  const leaderList = leaderRes.data || [];
-  const totalSiswa = leaderRes.count || leaderList.length;
+  const leaderList = (leaderRes.data || []).slice().sort(compareLeaderboard);
+  const totalSiswa = leaderList.length;
 
   const completedIds = new Set(
     progressList.filter((item) => item.selesai).map((item) => item.materi_id)
@@ -184,7 +175,7 @@ async function loadDashboardData(authSession) {
       )
     : 0;
 
-  const leaderboard = leaderList.map((row, index) => ({
+  const leaderboard = leaderList.slice(0, 5).map((row, index) => ({
     id: row.id,
     nama: row.nama_lengkap || "Siswa",
     kelas: row.kelas || "Siswa",
@@ -192,7 +183,11 @@ async function loadDashboardData(authSession) {
     rank: index + 1,
   }));
 
-  const myRank = profile.role === "guru" ? null : (rankRes.count || 0) + 1;
+  const myIndex =
+    profile.role === "guru"
+      ? -1
+      : leaderList.findIndex((row) => row.id === profile.id);
+  const myRank = myIndex >= 0 ? myIndex + 1 : null;
 
   const nextMateri = materiList.find(
     (materi) => !completedIds.has(materi.id)
@@ -245,12 +240,25 @@ async function loadDashboardData(authSession) {
         : "Belum ada materi",
       skorTrend: hasilList.length ? "Rata-rata kuis" : "Belum ada kuis",
       koinTrend: "Total koin",
-      peringkatTrend: `dari ${totalSiswa} siswa`,
+      peringkatTrend: `dari ${totalSiswa} siswa XI`,
     },
     continueLearning,
     leaderboard,
     activities,
   };
+}
+
+function compareLeaderboard(a, b) {
+  const koinDiff = (Number(b.koin) || 0) - (Number(a.koin) || 0);
+  if (koinDiff) return koinDiff;
+
+  const xpDiff = (Number(b.xp) || 0) - (Number(a.xp) || 0);
+  if (xpDiff) return xpDiff;
+
+  return String(a.nama_lengkap || "").localeCompare(
+    String(b.nama_lengkap || ""),
+    "id"
+  );
 }
 
 /* --------------------------------------------------------------------------
@@ -336,8 +344,8 @@ function renderLeaderboard(rows, profileId) {
     list.innerHTML = `
       <li class="empty-state">
         <span class="empty-state__icon"><i data-lucide="trophy"></i></span>
-        <strong>Belum ada peringkat</strong>
-        <p>Leaderboard akan muncul setelah siswa mulai belajar.</p>
+        <strong>Belum ada peringkat XI</strong>
+        <p>Peringkat angkatan XI akan muncul setelah siswa mulai belajar.</p>
       </li>
     `;
     initLucide();

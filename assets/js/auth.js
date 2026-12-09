@@ -753,14 +753,7 @@ async function populateKelas() {
   const select = qs("#register-kelas");
   if (!select) return;
 
-  const fallback = [
-    "X TKR 1",
-    "X TKR 2",
-    "XI TKR 1",
-    "XI TKR 2",
-    "XII TKR 1",
-    "XII TKR 2",
-  ];
+  const fallback = ["XI TKR 1", "XI TKR 2"];
 
   const applyOptions = (items) => {
     select.innerHTML =
@@ -784,6 +777,7 @@ async function populateKelas() {
     const { data, error } = await supabase
       .from("kelas")
       .select("id, nama")
+      .eq("tingkat", "XI")
       .order("nama");
 
     if (error) throw error;

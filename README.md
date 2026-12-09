@@ -15,7 +15,10 @@ Yang sudah tersedia:
 - Halaman login dan daftar (split-screen di desktop, sederhana di ponsel).
 - Mode demo opsional (nonaktif secara default karena Supabase sudah terhubung).
 - Dashboard siswa: sapaan, statistik belajar, akses cepat, lanjut belajar,
-  leaderboard, dan aktivitas terbaru.
+  leaderboard angkatan XI, dan aktivitas terbaru.
+- Pendaftaran saat ini dibuka untuk siswa **XI TKR 1** dan **XI TKR 2**.
+  Leaderboard menggabungkan kedua kelas; koin yang ditampilkan adalah total
+  kumulatif, bukan koin mingguan.
 - Integrasi Supabase Auth: daftar, masuk, lupa password, dan reset password.
   Pada mode sederhana saat ini, pendaftaran langsung masuk ke dashboard karena
   verifikasi email dinonaktifkan. Alur verifikasi email tetap tersedia sebagai
@@ -81,9 +84,10 @@ Gunakan tombol **Isi akun demo** di halaman login untuk mencoba lebih cepat.
    ```
 
    Migration ada di `supabase/migrations/` dan membuat tabel, trigger, view,
-   kebijakan RLS, serta data 6 kelas (2 kelas per angkatan X, XI, XII).
-   Nama kelas memakai **TKR** (X TKR 1, X TKR 2, dst.), sedangkan nama
-   jurusan tetap **TKRO** (Teknik Kendaraan Ringan Otomotif).
+   kebijakan RLS, serta data kelas. Migration terbaru menyisakan dua kelas
+   untuk angkatan XI: **XI TKR 1** dan **XI TKR 2**. Nama kelas memakai
+   **TKR**, sedangkan nama jurusan tetap **TKRO** (Teknik Kendaraan Ringan
+   Otomotif).
 
    **Via SQL Editor**
 
@@ -214,7 +218,8 @@ chassislearnar/
 - Trigger `protect_profile_fields` mencegah siswa mengubah `role`, `status`,
   `koin`, `xp`, `level`, dan `kelas_id` miliknya sendiri.
 - Leaderboard memakai view `public.leaderboard` yang hanya mengekspos kolom
-  publik (tanpa email).
+  publik (tanpa email). Dashboard memfilter siswa dari XI TKR 1 dan XI TKR 2,
+  lalu mengurutkan berdasarkan total koin, XP, dan nama.
 - View `leaderboard` dan `soal_siswa` sengaja berjalan sebagai *security
   definer* agar siswa bisa membaca kolom aman dari tabel yang dilindungi RLS.
   Keduanya tidak mengekspos email, kunci jawaban, atau data pribadi lain.
