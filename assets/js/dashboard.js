@@ -22,6 +22,8 @@ import {
   renderAvatar,
 } from "./ui.js";
 
+initLucide();
+
 const session = await requireAuth();
 
 if (session) {
@@ -62,19 +64,32 @@ async function initDashboard(authSession) {
   renderAvatar(qs("#sidebar-avatar"), profile);
   renderAvatar(qs("#topbar-avatar"), profile);
 
-  const data = await loadDashboardData(authSession);
+  try {
+    const data = await loadDashboardData(authSession);
 
-  renderStats(data.stats);
-  renderContinue(data.continueLearning);
-  renderLeaderboard(data.leaderboard, profile.id);
-  renderActivities(data.activities);
+    renderStats(data.stats);
+    renderContinue(data.continueLearning);
+    renderLeaderboard(data.leaderboard, profile.id);
+    renderActivities(data.activities);
+    renderHeroHighlights(profile, data.stats);
 
-  setText(
-    "#hero-streak",
-    data.stats.streak > 0
-      ? `${data.stats.streak} hari beruntun`
-      : "Mulai streak hari ini"
-  );
+    setText(
+      "#hero-streak",
+      data.stats.streak > 0
+        ? `${data.stats.streak} hari beruntun`
+        : "Mulai streak hari ini"
+    );
+  } catch (error) {
+    console.error("[ChassisLearnAr] Gagal memuat data dashboard:", error);
+    renderDashboardError();
+    showToast(
+      "Gagal memuat data dashboard. Periksa koneksi internet lalu muat ulang halaman.",
+      "error",
+      6000
+    );
+  } finally {
+    setDashboardLoading(false);
+  }
 
   initLucide();
   initSidebar();
@@ -82,7 +97,7 @@ async function initDashboard(authSession) {
   initSoonLinks();
   bindLogout();
   bindSearch();
-  showWelcome(authSession, data);
+  showWelcome(authSession);
 }
 
 /* --------------------------------------------------------------------------
@@ -91,167 +106,158 @@ async function initDashboard(authSession) {
 
 async function loadDashboardData(authSession) {
   const profile = authSession.profile;
-  const fallback = getDemoDashboard(profile);
 
   if (authSession.demo || !isSupabaseConfigured || !supabase) {
-    return fallback;
+    return getDemoDashboard(profile);
   }
 
-  try {
-    const myKoin = Number(profile.koin) || 0;
+  const myKoin = Number(profile.koin) || 0;
 
-    const [materiRes, progressRes, hasilRes, leaderRes, rankRes] =
-      await Promise.all([
-        supabase
-          .from("materi")
-          .select("id, judul, kategori, deskripsi, urutan", { count: "exact" })
-          .eq("published", true)
-          .order("urutan", { ascending: true }),
-        supabase
-          .from("progress_materi")
-          .select("materi_id, selesai")
-          .eq("user_id", profile.id),
-        supabase
-          .from("hasil_kuis")
-          .select(
-            "id, skor, total_poin, waktu_selesai, kuis:kuis_id(judul)"
-          )
-          .eq("user_id", profile.id)
-          .order("waktu_selesai", { ascending: false })
-          .limit(6),
-        supabase
-          .from("leaderboard")
-          .select("id, nama_lengkap, koin, xp, level, kelas", {
-            count: "exact",
-          })
-          .order("koin", { ascending: false })
-          .order("xp", { ascending: false })
-          .limit(5),
-        supabase
-          .from("leaderboard")
-          .select("id", { count: "exact", head: true })
-          .gt("koin", myKoin),
-      ]);
+  const [materiRes, progressRes, hasilRes, leaderRes, rankRes] =
+    await Promise.all([
+      supabase
+        .from("materi")
+        .select("id, judul, kategori, deskripsi, urutan", { count: "exact" })
+        .eq("published", true)
+        .order("urutan", { ascending: true }),
+      supabase
+        .from("progress_materi")
+        .select("materi_id, selesai")
+        .eq("user_id", profile.id),
+      supabase
+        .from("hasil_kuis")
+        .select("id, skor, total_poin, waktu_selesai, kuis:kuis_id(judul)")
+        .eq("user_id", profile.id)
+        .order("waktu_selesai", { ascending: false })
+        .limit(6),
+      supabase
+        .from("leaderboard")
+        .select("id, nama_lengkap, koin, xp, level, kelas", {
+          count: "exact",
+        })
+        .order("koin", { ascending: false })
+        .order("xp", { ascending: false })
+        .limit(5),
+      supabase
+        .from("leaderboard")
+        .select("id", { count: "exact", head: true })
+        .gt("koin", myKoin),
+    ]);
 
-    if (materiRes.error) throw materiRes.error;
-    if (progressRes.error) throw progressRes.error;
-    if (hasilRes.error) throw hasilRes.error;
-    if (leaderRes.error) throw leaderRes.error;
-    if (rankRes.error) throw rankRes.error;
+  if (materiRes.error) throw materiRes.error;
+  if (progressRes.error) throw progressRes.error;
+  if (hasilRes.error) throw hasilRes.error;
+  if (leaderRes.error) throw leaderRes.error;
+  if (rankRes.error) throw rankRes.error;
 
-    const materiList = materiRes.data || [];
-    const progressList = progressRes.data || [];
-    const hasilList = hasilRes.data || [];
-    const leaderList = leaderRes.data || [];
-    const totalSiswa = leaderRes.count || leaderList.length;
+  const materiList = materiRes.data || [];
+  const progressList = progressRes.data || [];
+  const hasilList = hasilRes.data || [];
+  const leaderList = leaderRes.data || [];
+  const totalSiswa = leaderRes.count || leaderList.length;
 
-    const completedIds = new Set(
-      progressList.filter((item) => item.selesai).map((item) => item.materi_id)
-    );
+  const completedIds = new Set(
+    progressList.filter((item) => item.selesai).map((item) => item.materi_id)
+  );
 
-    const totalMateri = materiList.length;
-    const materiSelesai = completedIds.size;
+  const totalMateri = materiList.length;
+  const materiSelesai = completedIds.size;
 
-    const rataSkor = hasilList.length
-      ? Math.round(
-          hasilList.reduce((sum, item) => {
-            const percent = item.total_poin
-              ? (item.skor / item.total_poin) * 100
-              : item.skor;
-            return sum + percent;
-          }, 0) / hasilList.length
-        )
-      : 0;
+  const rataSkor = hasilList.length
+    ? Math.round(
+        hasilList.reduce((sum, item) => {
+          const percent = item.total_poin
+            ? (item.skor / item.total_poin) * 100
+            : item.skor;
+          return sum + percent;
+        }, 0) / hasilList.length
+      )
+    : 0;
 
-    const leaderboard = leaderList.map((row, index) => ({
-      id: row.id,
-      nama: row.nama_lengkap || "Siswa",
-      kelas: row.kelas || "Siswa",
-      koin: row.koin || 0,
-      rank: index + 1,
-    }));
+  const leaderboard = leaderList.map((row, index) => ({
+    id: row.id,
+    nama: row.nama_lengkap || "Siswa",
+    kelas: row.kelas || "Siswa",
+    koin: row.koin || 0,
+    rank: index + 1,
+  }));
 
-    const myRank =
-      profile.role === "guru" ? null : (rankRes.count || 0) + 1;
+  const myRank = profile.role === "guru" ? null : (rankRes.count || 0) + 1;
 
-    const nextMateri = materiList.find(
-      (materi) => !completedIds.has(materi.id)
-    );
+  const nextMateri = materiList.find(
+    (materi) => !completedIds.has(materi.id)
+  );
 
-    const continueLearning = nextMateri
+  const continueLearning = nextMateri
+    ? {
+        kategori: nextMateri.kategori || "Materi Chassis",
+        judul: nextMateri.judul,
+        deskripsi:
+          nextMateri.deskripsi ||
+          "Lanjutkan materi ini untuk menambah pemahamanmu.",
+        progress: totalMateri
+          ? Math.round((materiSelesai / totalMateri) * 100)
+          : 0,
+        footLabel: `${materiSelesai} dari ${totalMateri} materi selesai`,
+      }
+    : totalMateri
       ? {
-          kategori: nextMateri.kategori || "Materi Chassis",
-          judul: nextMateri.judul,
+          kategori: "Semua materi",
+          judul: "Semua materi sudah selesai",
           deskripsi:
-            nextMateri.deskripsi ||
-            "Lanjutkan materi ini untuk menambah pemahamanmu.",
-          progress: totalMateri
-            ? Math.round((materiSelesai / totalMateri) * 100)
-            : 0,
-          footLabel: `${materiSelesai} dari ${totalMateri} materi selesai`,
+            "Hebat! Kamu sudah menyelesaikan seluruh materi yang tersedia.",
+          progress: 100,
+          footLabel: `${totalMateri} dari ${totalMateri} materi selesai`,
         }
-      : totalMateri
-        ? {
-            kategori: "Semua materi",
-            judul: "Semua materi sudah selesai",
-            deskripsi:
-              "Hebat! Kamu sudah menyelesaikan seluruh materi yang tersedia.",
-            progress: 100,
-            footLabel: `${totalMateri} dari ${totalMateri} materi selesai`,
-          }
-        : null;
+      : null;
 
-    const activities = hasilList.map((item) => ({
-      icon: "circle-check",
-      tone: "green",
-      title: `Menyelesaikan kuis ${item.kuis?.judul || "Sistem Chassis"}`,
-      detail: `Skor ${Math.round(
-        item.total_poin ? (item.skor / item.total_poin) * 100 : item.skor
-      )} · ${relativeTime(item.waktu_selesai)}`,
-      badge: null,
-    }));
+  const activities = hasilList.map((item) => ({
+    icon: "circle-check",
+    tone: "green",
+    title: `Menyelesaikan kuis ${item.kuis?.judul || "Sistem Chassis"}`,
+    detail: `Skor ${Math.round(
+      item.total_poin ? (item.skor / item.total_poin) * 100 : item.skor
+    )} · ${relativeTime(item.waktu_selesai)}`,
+    badge: null,
+  }));
 
-    return {
-      stats: {
-        materiSelesai,
-        totalMateri,
-        rataSkor,
-        koin: Number(profile.koin) || 0,
-        peringkat: myRank || "-",
-        totalSiswa,
-        streak: 0,
-        materiTrend: totalMateri
-          ? `${Math.max(totalMateri - materiSelesai, 0)} materi tersisa`
-          : "Belum ada materi",
-        skorTrend: hasilList.length ? "Rata-rata kuis" : "Belum ada kuis",
-        koinTrend: "Total koin",
-        peringkatTrend: `dari ${totalSiswa} siswa`,
-      },
-      continueLearning,
-      leaderboard,
-      activities,
-    };
-  } catch (error) {
-    console.warn(
-      "[ChassisLearnAr] Data dashboard belum siap, memakai data contoh:",
-      error
-    );
-    return { ...fallback, fallback: true };
-  }
+  return {
+    stats: {
+      materiSelesai,
+      totalMateri,
+      rataSkor,
+      koin: Number(profile.koin) || 0,
+      peringkat: myRank || "-",
+      totalSiswa,
+      streak: 0,
+      materiTrend: totalMateri
+        ? `${Math.max(totalMateri - materiSelesai, 0)} materi tersisa`
+        : "Belum ada materi",
+      skorTrend: hasilList.length ? "Rata-rata kuis" : "Belum ada kuis",
+      koinTrend: "Total koin",
+      peringkatTrend: `dari ${totalSiswa} siswa`,
+    },
+    continueLearning,
+    leaderboard,
+    activities,
+  };
 }
 
 /* --------------------------------------------------------------------------
    Renderers
    -------------------------------------------------------------------------- */
 
-function renderStats(stats) {
+function renderStats(stats, { showTrends = true } = {}) {
   const materi = qs("#stat-materi");
   if (materi) {
     materi.innerHTML = `${stats.materiSelesai}<span>/${stats.totalMateri}</span>`;
   }
 
   setText("#stat-skor", stats.rataSkor);
-  setText("#stat-koin", formatNumber(stats.koin));
+  setText(
+    "#stat-koin",
+    typeof stats.koin === "number" ? formatNumber(stats.koin) : stats.koin
+  );
   setText(
     "#stat-peringkat",
     stats.peringkat === "-" ? "-" : `#${stats.peringkat}`
@@ -261,6 +267,10 @@ function renderStats(stats) {
   setText("#stat-skor-trend", stats.skorTrend || "");
   setText("#stat-koin-trend", stats.koinTrend || "");
   setText("#stat-peringkat-trend", stats.peringkatTrend || "");
+
+  qsa(".stat-trend").forEach((trend) => {
+    trend.hidden = !showTrends;
+  });
 }
 
 function renderContinue(data) {
@@ -291,7 +301,12 @@ function renderContinue(data) {
   setText("#continue-foot-label", data.footLabel);
 
   const progress = qs("#continue-progress");
-  if (progress) progress.style.width = `${Math.max(0, Math.min(100, data.progress))}%`;
+  if (progress) {
+    progress.style.width = `${Math.max(0, Math.min(100, data.progress))}%`;
+  }
+
+  const percent = qs("#continue-percent");
+  if (percent) percent.hidden = false;
 
   setText(
     "#continue-percent",
@@ -388,6 +403,85 @@ function renderActivities(rows) {
   initLucide();
 }
 
+function renderHeroHighlights(profile, stats) {
+  setText("#hero-xp", `${formatNumber(profile.xp)} XP`);
+  setText("#hero-koin", formatNumber(stats.koin));
+
+  const xpFloat = qs("#hero-xp-float");
+  const koinFloat = qs("#hero-koin-float");
+  if (xpFloat) xpFloat.hidden = false;
+  if (koinFloat) koinFloat.hidden = false;
+}
+
+function renderDashboardError() {
+  renderStats(
+    {
+      materiSelesai: "–",
+      totalMateri: "–",
+      rataSkor: "–",
+      koin: "–",
+      peringkat: "-",
+      totalSiswa: 0,
+      streak: 0,
+      materiTrend: "",
+      skorTrend: "",
+      koinTrend: "",
+      peringkatTrend: "",
+    },
+    { showTrends: false }
+  );
+
+  setText("#hero-streak", "Data belum tersedia");
+  setText("#hero-xp", "–");
+  setText("#hero-koin", "–");
+
+  renderContinueError();
+  renderListError("#leaderboard", "Peringkat belum bisa dimuat");
+  renderListError("#activity-list", "Aktivitas belum bisa dimuat");
+}
+
+function renderContinueError() {
+  const card = qs("#continue-card");
+  if (!card) return;
+
+  card.innerHTML = `
+    <div class="panel__head">
+      <div>
+        <h2>Lanjut Belajar</h2>
+        <p>Materi yang terakhir kamu buka.</p>
+      </div>
+    </div>
+    <div class="empty-state">
+      <span class="empty-state__icon"><i data-lucide="circle-alert"></i></span>
+      <strong>Data belum bisa dimuat</strong>
+      <p>Periksa koneksi internet lalu muat ulang halaman.</p>
+    </div>
+  `;
+  initLucide();
+}
+
+function renderListError(selector, title) {
+  const list = qs(selector);
+  if (!list) return;
+
+  list.innerHTML = `
+    <li class="empty-state">
+      <span class="empty-state__icon"><i data-lucide="circle-alert"></i></span>
+      <strong>${escapeHtml(title)}</strong>
+      <p>Periksa koneksi internet lalu muat ulang halaman.</p>
+    </li>
+  `;
+  initLucide();
+}
+
+function setDashboardLoading(isLoading) {
+  const status = qs("#dashboard-status");
+  if (status) status.hidden = !isLoading;
+
+  const main = qs("#dashboard-main");
+  if (main) main.setAttribute("aria-busy", String(isLoading));
+}
+
 /* --------------------------------------------------------------------------
    Interactions
    -------------------------------------------------------------------------- */
@@ -427,7 +521,7 @@ function bindSearch() {
   });
 }
 
-function showWelcome(authSession, data) {
+function showWelcome(authSession) {
   const params = new URLSearchParams(location.search);
 
   if (params.has("welcome") && !authSession.demo) {
@@ -437,15 +531,6 @@ function showWelcome(authSession, data) {
       )}!`,
       "success",
       5000
-    );
-    return;
-  }
-
-  if (data.fallback) {
-    showToast(
-      "Data dashboard masih contoh karena tabel Supabase belum siap. Terapkan migrasi database (supabase db push) terlebih dahulu.",
-      "info",
-      6000
     );
     return;
   }

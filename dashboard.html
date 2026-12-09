@@ -16,6 +16,8 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link rel="preconnect" href="https://cdvwqqfajsvnghljvequ.supabase.co" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
@@ -65,7 +67,6 @@
           <a class="nav-item" href="kuis.html" data-soon="Kuis">
             <i data-lucide="clipboard-check"></i>
             <span>Kuis</span>
-            <span class="nav-badge">12</span>
           </a>
           <a class="nav-item" href="game.html" data-soon="Game">
             <i data-lucide="gamepad-2"></i>
@@ -113,10 +114,10 @@
         </div>
 
         <div class="sidebar__user">
-          <span class="avatar avatar--sm" id="sidebar-avatar">RP</span>
+          <span class="avatar avatar--sm" id="sidebar-avatar">CL</span>
           <div class="sidebar__user-info">
-            <strong id="sidebar-name">Rizky Pratama</strong>
-            <span id="sidebar-role">Siswa · XI TKR 1</span>
+            <strong id="sidebar-name">Memuat akun...</strong>
+            <span id="sidebar-role">Menyiapkan dashboard</span>
           </div>
           <button
             type="button"
@@ -186,18 +187,18 @@
                 aria-haspopup="menu"
                 aria-expanded="false"
               >
-                <span class="avatar avatar--sm" id="topbar-avatar">RP</span>
+                <span class="avatar avatar--sm" id="topbar-avatar">CL</span>
                 <span class="profile-trigger__text">
-                  <strong id="topbar-name">Rizky Pratama</strong>
-                  <small id="topbar-role">Siswa</small>
+                  <strong id="topbar-name">Memuat akun...</strong>
+                  <small id="topbar-role">Menyiapkan dashboard</small>
                 </span>
                 <i data-lucide="chevron-down"></i>
               </button>
 
               <div class="dropdown" id="profile-dropdown" role="menu">
                 <div class="dropdown__head">
-                  <strong id="dropdown-name">Rizky Pratama</strong>
-                  <span id="dropdown-email">siswa@email.com</span>
+                  <strong id="dropdown-name">Memuat akun...</strong>
+                  <span id="dropdown-email"></span>
                 </div>
                 <a
                   class="dropdown__item"
@@ -231,13 +232,18 @@
           </div>
         </header>
 
-        <main class="dashboard">
+        <main class="dashboard" id="dashboard-main" aria-busy="true">
+          <p class="dashboard-status" id="dashboard-status" role="status" aria-live="polite">
+            <span class="dashboard-status__spinner" aria-hidden="true"></span>
+            Memuat data dashboard...
+          </p>
+
           <!-- Hero ------------------------------------------------------ -->
           <section class="hero-card" aria-labelledby="hero-title">
             <div class="hero-card__content">
               <span class="hero-card__greeting" id="greeting">Selamat pagi</span>
               <h2 id="hero-title">
-                Halo, <span id="hero-name">Rizky</span>
+                Halo, <span id="hero-name">Siswa</span>
                 <span class="wave" aria-hidden="true">👋</span>
               </h2>
               <p>
@@ -248,11 +254,11 @@
               <div class="hero-card__meta">
                 <span class="badge badge--glass">
                   <i data-lucide="graduation-cap"></i>
-                  <span id="hero-kelas">XI TKR 1</span>
+                  <span id="hero-kelas">Memuat kelas</span>
                 </span>
                 <span class="badge badge--glass">
                   <i data-lucide="flame"></i>
-                  <span id="hero-streak">3 hari beruntun</span>
+                  <span id="hero-streak">Memuat progres</span>
                 </span>
                 <span class="badge badge--demo" id="demo-badge" hidden>
                   <i data-lucide="flask-conical"></i>
@@ -280,13 +286,13 @@
               <span class="hero-orbit hero-orbit--1"></span>
               <span class="hero-orbit hero-orbit--2"></span>
               <img src="assets/img/chassis-line-light.svg" alt="" />
-              <div class="hero-float hero-float--xp">
-                <span>+120 XP</span>
-                <small>Kuis selesai</small>
+              <div class="hero-float hero-float--xp" id="hero-xp-float" hidden>
+                <span id="hero-xp">0 XP</span>
+                <small>Total XP</small>
               </div>
-              <div class="hero-float hero-float--coin">
+              <div class="hero-float hero-float--coin" id="hero-koin-float" hidden>
                 <i data-lucide="coins"></i>
-                <span>1.250</span>
+                <span id="hero-koin">0</span>
               </div>
             </div>
           </section>
@@ -298,12 +304,12 @@
                 <i data-lucide="book-open-check"></i>
               </span>
               <div class="stat-card__body">
-                <strong class="stat-value" id="stat-materi">3<span>/8</span></strong>
+                <strong class="stat-value" id="stat-materi">–</strong>
                 <span class="stat-label">Materi selesai</span>
               </div>
-              <span class="stat-trend">
+              <span class="stat-trend" hidden>
                 <i data-lucide="trending-up"></i>
-                <span id="stat-materi-trend">2 minggu ini</span>
+                <span id="stat-materi-trend"></span>
               </span>
             </article>
 
@@ -312,12 +318,12 @@
                 <i data-lucide="target"></i>
               </span>
               <div class="stat-card__body">
-                <strong class="stat-value" id="stat-skor">86</strong>
+                <strong class="stat-value" id="stat-skor">–</strong>
                 <span class="stat-label">Rata-rata skor</span>
               </div>
-              <span class="stat-trend stat-trend--sky">
+              <span class="stat-trend stat-trend--sky" hidden>
                 <i data-lucide="trending-up"></i>
-                <span id="stat-skor-trend">+4 poin</span>
+                <span id="stat-skor-trend"></span>
               </span>
             </article>
 
@@ -326,12 +332,12 @@
                 <i data-lucide="coins"></i>
               </span>
               <div class="stat-card__body">
-                <strong class="stat-value" id="stat-koin">1.250</strong>
+                <strong class="stat-value" id="stat-koin">–</strong>
                 <span class="stat-label">Koin terkumpul</span>
               </div>
-              <span class="stat-trend stat-trend--amber">
+              <span class="stat-trend stat-trend--amber" hidden>
                 <i data-lucide="trending-up"></i>
-                <span id="stat-koin-trend">+120 hari ini</span>
+                <span id="stat-koin-trend"></span>
               </span>
             </article>
 
@@ -340,12 +346,12 @@
                 <i data-lucide="trophy"></i>
               </span>
               <div class="stat-card__body">
-                <strong class="stat-value" id="stat-peringkat">#4</strong>
+                <strong class="stat-value" id="stat-peringkat">–</strong>
                 <span class="stat-label">Peringkat kelas</span>
               </div>
-              <span class="stat-trend stat-trend--violet">
+              <span class="stat-trend stat-trend--violet" hidden>
                 <i data-lucide="trending-up"></i>
-                <span id="stat-peringkat-trend">dari 32 siswa</span>
+                <span id="stat-peringkat-trend"></span>
               </span>
             </article>
           </section>
@@ -423,9 +429,7 @@
                   <h2>Lanjut Belajar</h2>
                   <p>Materi yang terakhir kamu buka.</p>
                 </div>
-                <span class="badge badge--soft" id="continue-percent">
-                  45% selesai
-                </span>
+                <span class="badge badge--soft" id="continue-percent" hidden></span>
               </div>
 
               <div class="continue-card__body">
@@ -438,26 +442,23 @@
 
                 <div class="continue-card__info">
                   <span class="eyebrow" id="continue-kategori">
-                    Bab 3 · Sistem Suspensi
+                    Memuat materi
                   </span>
-                  <h3 id="continue-judul">
-                    Komponen & Cara Kerja Suspensi
-                  </h3>
+                  <h3 id="continue-judul">Menyiapkan materi</h3>
                   <p id="continue-deskripsi">
-                    Pelajari jenis suspensi, per keong, shock absorber, dan cara
-                    kerjanya pada kendaraan.
+                    Data materi sedang dimuat.
                   </p>
 
                   <div class="progress" aria-label="Progres materi">
                     <span
                       class="progress__bar"
                       id="continue-progress"
-                      style="width: 45%"
+                      style="width: 0%"
                     ></span>
                   </div>
 
                   <div class="continue-card__foot">
-                    <span id="continue-foot-label">4 dari 9 halaman</span>
+                    <span id="continue-foot-label">Memuat progres...</span>
                     <button
                       type="button"
                       class="btn btn-primary btn-sm"
@@ -480,7 +481,12 @@
                 <span class="badge badge--soft">Top 5</span>
               </div>
 
-              <ol class="leaderboard" id="leaderboard"></ol>
+              <ol class="leaderboard" id="leaderboard">
+                <li class="empty-state">
+                  <span class="empty-state__icon"><i data-lucide="trophy"></i></span>
+                  <strong>Memuat peringkat...</strong>
+                </li>
+              </ol>
 
               <a
                 href="leaderboard.html"
@@ -506,7 +512,12 @@
               </a>
             </div>
 
-            <ul class="activity-list" id="activity-list"></ul>
+            <ul class="activity-list" id="activity-list">
+              <li class="empty-state">
+                <span class="empty-state__icon"><i data-lucide="sparkles"></i></span>
+                <strong>Memuat aktivitas...</strong>
+              </li>
+            </ul>
           </section>
         </main>
 

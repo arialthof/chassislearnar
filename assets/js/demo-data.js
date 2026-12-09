@@ -1,7 +1,8 @@
 /* ==========================================================================
    ChassisLearnAr — Demo dashboard data
    --------------------------------------------------------------------------
-   Dipakai saat Supabase belum dikonfigurasi atau saat data asli belum ada.
+   Hanya dipakai saat mode demo (config Supabase belum diisi). Dashboard
+   dengan akun Supabase asli tidak pernah memakai data contoh ini.
    ========================================================================== */
 
 export function getDemoDashboard(profile = {}) {
