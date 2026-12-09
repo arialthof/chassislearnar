@@ -16,9 +16,10 @@ Yang sudah tersedia:
 - Mode demo opsional (nonaktif secara default karena Supabase sudah terhubung).
 - Dashboard siswa: sapaan, statistik belajar, akses cepat, lanjut belajar,
   leaderboard, dan aktivitas terbaru.
-- Integrasi Supabase Auth: daftar, masuk, verifikasi email, lupa password, dan
-  reset password. Pendaftaran menampilkan pesan error yang jelas serta tombol
-  kirim ulang email verifikasi.
+- Integrasi Supabase Auth: daftar, masuk, lupa password, dan reset password.
+  Pada mode sederhana saat ini, pendaftaran langsung masuk ke dashboard karena
+  verifikasi email dinonaktifkan. Alur verifikasi email tetap tersedia sebagai
+  opsi untuk pemakaian sekolah luas.
 - Skema database Supabase lengkap dengan Row Level Security (RLS) untuk
   `profiles`, `kelas`, `materi`, `kuis`, `soal`, `hasil_kuis`,
   `progress_materi`, dan `game_progress`.
@@ -89,7 +90,10 @@ Gunakan tombol **Isi akun demo** di halaman login untuk mencoba lebih cepat.
    Buka **SQL Editor → New query**, tempel seluruh isi file terbaru di
    `supabase/migrations/`, lalu klik **Run**.
 
-3. Buka **Authentication → Providers → Email**, aktifkan **Confirm email**.
+3. Buka **Authentication → Providers → Email**. Untuk mode sederhana saat ini,
+   biarkan **Confirm email** nonaktif agar siswa langsung masuk ke dashboard
+   setelah mendaftar. Untuk pemakaian sekolah luas, aktifkan **Confirm email**
+   dan siapkan custom SMTP (lihat bagian opsional di bawah).
 4. Buka **Authentication → URL Configuration**:
    - **Site URL**: `http://localhost:5500`
    - **Redirect URLs**:
@@ -109,7 +113,12 @@ Gunakan tombol **Isi akun demo** di halaman login untuk mencoba lebih cepat.
 > Anon key memang aman dipublikasikan selama RLS aktif. Jangan pernah menaruh
 > `service_role` key di file frontend.
 
-### Email Verifikasi & SMTP (Brevo)
+### Email Verifikasi & SMTP (Opsional)
+
+Mode sederhana saat ini memakai `mailer_autoconfirm = true` dan tidak mengirim
+email verifikasi, sehingga Brevo belum diperlukan. Bagian ini hanya perlu
+diterapkan jika aplikasi nanti dipakai sekolah luas dan akun siswa harus
+diverifikasi lewat email.
 
 Pengirim email bawaan Supabase hanya boleh dipakai untuk pengujian:
 
