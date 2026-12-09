@@ -14,23 +14,13 @@
     <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png" />
     <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png" />
 
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
     <link rel="preconnect" href="https://cdvwqqfajsvnghljvequ.supabase.co" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
-      rel="stylesheet"
-    />
-
+    <link rel="stylesheet" href="assets/css/fonts.css" />
     <link rel="stylesheet" href="assets/css/base.css" />
     <link rel="stylesheet" href="assets/css/components.css" />
     <link rel="stylesheet" href="assets/css/app.css" />
 
-    <script
-      src="https://unpkg.com/lucide@1.88.0/dist/umd/lucide.js"
-      defer
-    ></script>
+    <script src="assets/vendor/lucide.min.js" defer></script>
   </head>
 
   <body class="app-page">
@@ -542,6 +532,34 @@
       </div>
     </div>
 
+    <!-- Error boot ------------------------------------------------------ -->
+    <div
+      class="boot-error"
+      id="boot-error"
+      role="alert"
+      aria-live="assertive"
+      hidden
+    >
+      <div class="boot-error__card">
+        <span class="boot-error__icon" aria-hidden="true">
+          <i data-lucide="wifi-off"></i>
+        </span>
+        <h2>Dashboard belum bisa dimuat</h2>
+        <p id="boot-error-message">
+          Sesi atau koneksi ke server tidak merespons. Periksa koneksi internet,
+          lalu muat ulang.
+        </p>
+        <div class="boot-error__actions">
+          <button type="button" class="btn btn-primary" id="boot-reload">
+            Muat ulang
+          </button>
+          <button type="button" class="btn btn-ghost" id="boot-relogin">
+            Masuk ulang
+          </button>
+        </div>
+      </div>
+    </div>
+
     <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
 
     <noscript>
@@ -550,6 +568,67 @@
       </p>
     </noscript>
 
+    <script>
+      (function () {
+        var overlay = document.getElementById("boot-error");
+        var message = document.getElementById("boot-error-message");
+
+        function show(text) {
+          if (!overlay) return;
+          if (text && message) message.textContent = text;
+          overlay.hidden = false;
+          if (window.lucide && typeof window.lucide.createIcons === "function") {
+            window.lucide.createIcons();
+          }
+          var reload = document.getElementById("boot-reload");
+          if (reload) reload.focus();
+        }
+
+        function hide() {
+          if (overlay) overlay.hidden = true;
+        }
+
+        window.__CLA_SHOW_BOOT_ERROR__ = show;
+        window.__CLA_HIDE_BOOT_ERROR__ = hide;
+
+        window.setTimeout(function () {
+          if (!window.__CLA_DASHBOARD_BOOTED__) {
+            show(
+              "Halaman dashboard tidak selesai dimuat. Periksa koneksi internet, lalu muat ulang."
+            );
+          }
+        }, 12000);
+
+        var reloadButton = document.getElementById("boot-reload");
+        if (reloadButton) {
+          reloadButton.addEventListener("click", function () {
+            location.reload();
+          });
+        }
+
+        var reloginButton = document.getElementById("boot-relogin");
+        if (reloginButton) {
+          reloginButton.addEventListener("click", function () {
+            try {
+              Object.keys(localStorage).forEach(function (key) {
+                if (
+                  key.indexOf("sb-") === 0 &&
+                  (key.indexOf("auth-token") !== -1 ||
+                    key.indexOf("code-verifier") !== -1)
+                ) {
+                  localStorage.removeItem(key);
+                }
+              });
+              localStorage.removeItem("cla_demo_session");
+            } catch (error) {
+              /* abaikan */
+            }
+            location.replace("index.html");
+          });
+        }
+      })();
+    </script>
+    <script src="assets/vendor/supabase.js"></script>
     <script type="module" src="assets/js/dashboard.js"></script>
   </body>
 </html>

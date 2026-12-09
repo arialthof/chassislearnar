@@ -7,6 +7,8 @@ import { withTimeout } from "./ui.js";
 
 const DEMO_SESSION_KEY = "cla_demo_session";
 const PROFILE_TIMEOUT_MS = 5000;
+const SESSION_TIMEOUT_MS = 8000;
+const SIGNOUT_TIMEOUT_MS = 5000;
 const LOGIN_URL = new URL("../../index.html", import.meta.url);
 const DASHBOARD_URL = new URL("../../dashboard.html", import.meta.url);
 
@@ -24,12 +26,29 @@ export async function requireAuth() {
     return null;
   }
 
-  const {
-    data: { session },
-    error: sessionError,
-  } = await supabase.auth.getSession();
+  let session = null;
 
-  if (sessionError || !session) {
+  try {
+    const { data, error } = await withTimeout(
+      supabase.auth.getSession(),
+      SESSION_TIMEOUT_MS,
+      "Pemuatan sesi"
+    );
+
+    if (error) throw error;
+    session = data.session;
+  } catch (error) {
+    // Timeout ditampilkan sebagai panel error oleh dashboard. Error sesi
+    // lain (misalnya refresh token tidak valid) diarahkan ke halaman masuk.
+    if (error?.name === "TimeoutError") throw error;
+
+    console.warn("[ChassisLearnAr] Gagal memuat sesi:", error);
+    clearLocalAuth();
+    redirectToLogin("error=sesi");
+    return null;
+  }
+
+  if (!session) {
     redirectToLogin();
     return null;
   }
@@ -77,8 +96,7 @@ export async function requireAuth() {
   }
 
   if (profile.status && profile.status !== "aktif") {
-    await supabase.auth.signOut();
-    redirectToLogin("error=nonaktif");
+    await signOut("error=nonaktif");
     return null;
   }
 
@@ -138,18 +156,42 @@ function getDemoSession() {
    Sign out
    -------------------------------------------------------------------------- */
 
-export async function signOut() {
-  localStorage.removeItem(DEMO_SESSION_KEY);
-
+export async function signOut(query = "") {
   if (isSupabaseConfigured && supabase) {
     try {
-      await supabase.auth.signOut();
+      await withTimeout(
+        supabase.auth.signOut(),
+        SIGNOUT_TIMEOUT_MS,
+        "Keluar"
+      );
     } catch (error) {
       console.warn("[ChassisLearnAr] Gagal sign out:", error);
     }
   }
 
-  location.replace(LOGIN_URL.href);
+  clearLocalAuth();
+  location.replace(`${LOGIN_URL.href}${query ? `?${query}` : ""}`);
+}
+
+/* --------------------------------------------------------------------------
+   Local auth storage
+   -------------------------------------------------------------------------- */
+
+export function clearLocalAuth() {
+  try {
+    localStorage.removeItem(DEMO_SESSION_KEY);
+
+    Object.keys(localStorage).forEach((key) => {
+      if (
+        key.startsWith("sb-") &&
+        (key.includes("auth-token") || key.includes("code-verifier"))
+      ) {
+        localStorage.removeItem(key);
+      }
+    });
+  } catch (error) {
+    console.warn("[ChassisLearnAr] Gagal membersihkan sesi lokal:", error);
+  }
 }
 
 /* --------------------------------------------------------------------------

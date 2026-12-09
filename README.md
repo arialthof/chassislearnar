@@ -23,6 +23,9 @@ Yang sudah tersedia:
   Pada mode sederhana saat ini, pendaftaran langsung masuk ke dashboard karena
   verifikasi email dinonaktifkan. Alur verifikasi email tetap tersedia sebagai
   opsi untuk pemakaian sekolah luas.
+- Dashboard tidak menunggu selamanya jika sesi atau server lambat. Jika
+  pemeriksaan sesi melewati batas waktu, muncul panel error dengan tombol
+  **Muat ulang** dan **Masuk ulang**.
 - Skema database Supabase lengkap dengan Row Level Security (RLS) untuk
   `profiles`, `kelas`, `materi`, `kuis`, `soal`, `hasil_kuis`,
   `progress_materi`, dan `game_progress`.
@@ -34,9 +37,19 @@ notifikasi "segera hadir".
 ## Teknologi
 
 - HTML5, CSS3, JavaScript ES Modules
-- [Lucide](https://lucide.dev/) untuk ikon (CDN)
-- Google Fonts — Plus Jakarta Sans
+- [Lucide](https://lucide.dev/) untuk ikon (lokal)
+- Plus Jakarta Sans (lokal, latin + latin-ext)
 - [Supabase](https://supabase.com/) — Auth, Postgres, RLS, Storage (rencana)
+
+Semua aset tampilan dimuat dari repo, bukan CDN, agar halaman tetap tampil
+saat jaringan sekolah lambat atau memblokir CDN:
+
+- `assets/vendor/supabase.js` — Supabase JS 2.120.0 (MIT)
+- `assets/vendor/lucide.min.js` — Lucide 1.88.0 (ISC)
+- `assets/fonts/` — Plus Jakarta Sans (SIL Open Font License 1.1)
+- `assets/css/fonts.css` — definisi `@font-face` lokal
+
+Versi dan sumber lengkap ada di `assets/vendor/README.md`.
 
 ## Menjalankan Secara Lokal
 

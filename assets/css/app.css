@@ -1473,3 +1473,91 @@
     font-size: 0.56rem;
   }
 }
+
+/* --------------------------------------------------------------------------
+   Boot error
+   -------------------------------------------------------------------------- */
+
+.boot-error {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+  padding: 1.25rem;
+  background: rgba(10, 26, 51, 0.68);
+  backdrop-filter: blur(6px);
+}
+
+.boot-error[hidden] {
+  display: none;
+}
+
+.boot-error__card {
+  width: min(100%, 30rem);
+  padding: 2.25rem 2rem;
+  border-radius: var(--radius-xl);
+  background: var(--white);
+  box-shadow: var(--shadow-lg);
+  text-align: center;
+  animation: boot-error-in 0.22s var(--ease);
+}
+
+.boot-error__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-full);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.boot-error__icon svg {
+  width: 28px;
+  height: 28px;
+}
+
+.boot-error__card h2 {
+  margin: 1.1rem 0 0.55rem;
+  font-size: 1.35rem;
+  color: var(--ink);
+}
+
+.boot-error__card p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.65;
+}
+
+.boot-error__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+@keyframes boot-error-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .boot-error__card {
+    padding: 1.75rem 1.25rem;
+  }
+
+  .boot-error__actions .btn {
+    width: 100%;
+  }
+}

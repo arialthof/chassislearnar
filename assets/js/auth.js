@@ -21,10 +21,12 @@ import {
   bindErrorClear,
   escapeHtml,
   firstName,
+  withTimeout,
 } from "./ui.js";
 
 const DEMO_ACCOUNT_KEY = "cla_demo_account";
 const DEMO_SESSION_KEY = "cla_demo_session";
+const SESSION_TIMEOUT_MS = 8000;
 
 const tabs = qs("#auth-tabs");
 const loginForm = qs("#login-form");
@@ -809,9 +811,25 @@ async function handleExistingSession() {
     return;
   }
 
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
+  let session = null;
+
+  try {
+    const { data, error } = await withTimeout(
+      supabase.auth.getSession(),
+      SESSION_TIMEOUT_MS,
+      "Pemuatan sesi"
+    );
+
+    if (error) throw error;
+    session = data.session;
+  } catch (error) {
+    console.warn("[ChassisLearnAr] Gagal memeriksa sesi:", error);
+    showAuthAlert(
+      "Sesi sebelumnya tidak dapat diperiksa. Silakan masuk kembali.",
+      "error"
+    );
+    return;
+  }
 
   if (isRecovery) {
     if (session) {
@@ -854,6 +872,13 @@ function handleUrlMessages() {
   if (params.get("error") === "nonaktif") {
     showAuthAlert(
       "Akun Anda sedang dinonaktifkan. Hubungi guru untuk mengaktifkan kembali.",
+      "error"
+    );
+  }
+
+  if (params.get("error") === "sesi") {
+    showAuthAlert(
+      "Sesi tidak dapat diperiksa atau sudah berakhir. Silakan masuk kembali.",
       "error"
     );
   }

@@ -26,12 +26,26 @@ import {
 const DASHBOARD_DATA_TIMEOUT_MS = 10000;
 const KELAS_XI = ["XI TKR 1", "XI TKR 2"];
 
-initLucide();
+window.__CLA_DASHBOARD_BOOTED__ = true;
 
-const session = await requireAuth();
+// Bersihkan indikator loading dari versi HTML lama yang mungkin masih
+// tersimpan di cache browser.
+qs("#dashboard-status")?.remove();
 
-if (session) {
-  await initDashboard(session);
+try {
+  initLucide();
+
+  const session = await requireAuth();
+
+  if (session) {
+    await initDashboard(session);
+  }
+} catch (error) {
+  console.error("[ChassisLearnAr] Gagal memuat dashboard:", error);
+  showBootError(error);
+} finally {
+  const main = qs("#dashboard-main");
+  if (main) main.setAttribute("aria-busy", "false");
 }
 
 /* --------------------------------------------------------------------------
@@ -39,6 +53,8 @@ if (session) {
    -------------------------------------------------------------------------- */
 
 async function initDashboard(authSession) {
+  hideBootError();
+
   const profile = authSession.profile;
   const displayName = profile.nama_lengkap || "Siswa";
   const kelas =
@@ -429,6 +445,39 @@ function renderHeroHighlights(profile, stats) {
   const koinFloat = qs("#hero-koin-float");
   if (xpFloat) xpFloat.hidden = false;
   if (koinFloat) koinFloat.hidden = false;
+}
+
+function showBootError(error) {
+  const main = qs("#dashboard-main");
+  if (main) main.setAttribute("aria-busy", "false");
+
+  const message =
+    error?.name === "TimeoutError"
+      ? "Sesi login terlalu lama diperiksa. Periksa koneksi internet, lalu muat ulang."
+      : "Sesi atau koneksi ke server tidak merespons. Periksa koneksi internet, lalu muat ulang.";
+
+  if (typeof window.__CLA_SHOW_BOOT_ERROR__ === "function") {
+    window.__CLA_SHOW_BOOT_ERROR__(message);
+  } else {
+    const overlay = qs("#boot-error");
+    if (overlay) {
+      const text = qs("#boot-error-message");
+      if (text) text.textContent = message;
+      overlay.hidden = false;
+    }
+  }
+
+  initLucide();
+}
+
+function hideBootError() {
+  if (typeof window.__CLA_HIDE_BOOT_ERROR__ === "function") {
+    window.__CLA_HIDE_BOOT_ERROR__();
+    return;
+  }
+
+  const overlay = qs("#boot-error");
+  if (overlay) overlay.hidden = true;
 }
 
 function renderDashboardError() {
