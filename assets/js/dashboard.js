@@ -20,7 +20,10 @@ import {
   firstName,
   escapeHtml,
   renderAvatar,
+  withTimeout,
 } from "./ui.js";
+
+const DASHBOARD_DATA_TIMEOUT_MS = 10000;
 
 initLucide();
 
@@ -65,7 +68,11 @@ async function initDashboard(authSession) {
   renderAvatar(qs("#topbar-avatar"), profile);
 
   try {
-    const data = await loadDashboardData(authSession);
+    const data = await withTimeout(
+      loadDashboardData(authSession),
+      DASHBOARD_DATA_TIMEOUT_MS,
+      "Pemuatan data dashboard"
+    );
 
     renderStats(data.stats);
     renderContinue(data.continueLearning);
@@ -83,12 +90,15 @@ async function initDashboard(authSession) {
     console.error("[ChassisLearnAr] Gagal memuat data dashboard:", error);
     renderDashboardError();
     showToast(
-      "Gagal memuat data dashboard. Periksa koneksi internet lalu muat ulang halaman.",
+      error?.name === "TimeoutError"
+        ? "Data dashboard terlalu lama dimuat. Periksa koneksi internet lalu muat ulang halaman."
+        : "Gagal memuat data dashboard. Periksa koneksi internet lalu muat ulang halaman.",
       "error",
       6000
     );
   } finally {
-    setDashboardLoading(false);
+    const main = qs("#dashboard-main");
+    if (main) main.setAttribute("aria-busy", "false");
   }
 
   initLucide();
@@ -472,14 +482,6 @@ function renderListError(selector, title) {
     </li>
   `;
   initLucide();
-}
-
-function setDashboardLoading(isLoading) {
-  const status = qs("#dashboard-status");
-  if (status) status.hidden = !isLoading;
-
-  const main = qs("#dashboard-main");
-  if (main) main.setAttribute("aria-busy", String(isLoading));
 }
 
 /* --------------------------------------------------------------------------

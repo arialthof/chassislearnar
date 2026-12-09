@@ -3,8 +3,10 @@
    ========================================================================== */
 
 import { supabase, isSupabaseConfigured } from "./supabase-client.js";
+import { withTimeout } from "./ui.js";
 
 const DEMO_SESSION_KEY = "cla_demo_session";
+const PROFILE_TIMEOUT_MS = 5000;
 const LOGIN_URL = new URL("../../index.html", import.meta.url);
 const DASHBOARD_URL = new URL("../../dashboard.html", import.meta.url);
 
@@ -35,11 +37,15 @@ export async function requireAuth() {
   let profile = null;
 
   try {
-    const { data, error } = await supabase
-      .from("profiles")
-      .select("*, kelas:kelas_id(nama)")
-      .eq("id", session.user.id)
-      .maybeSingle();
+    const { data, error } = await withTimeout(
+      supabase
+        .from("profiles")
+        .select("*, kelas:kelas_id(nama)")
+        .eq("id", session.user.id)
+        .maybeSingle(),
+      PROFILE_TIMEOUT_MS,
+      "Pemuatan profil"
+    );
 
     if (error) throw error;
     if (data) {

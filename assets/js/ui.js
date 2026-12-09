@@ -7,6 +7,28 @@ export const qsa = (selector, root = document) =>
   Array.from(root.querySelectorAll(selector));
 
 /* --------------------------------------------------------------------------
+   Timeout
+   -------------------------------------------------------------------------- */
+
+export function withTimeout(promise, ms, label = "Permintaan") {
+  let timer;
+
+  const timeout = new Promise((_, reject) => {
+    timer = window.setTimeout(() => {
+      const error = new Error(
+        `${label} melebihi batas waktu ${Math.round(ms / 1000)} detik.`
+      );
+      error.name = "TimeoutError";
+      reject(error);
+    }, ms);
+  });
+
+  return Promise.race([promise, timeout]).finally(() =>
+    window.clearTimeout(timer)
+  );
+}
+
+/* --------------------------------------------------------------------------
    Icons
    -------------------------------------------------------------------------- */
 
