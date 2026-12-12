@@ -83,6 +83,8 @@ async function initDashboard(authSession) {
 
   renderAvatar(qs("#sidebar-avatar"), profile);
   renderAvatar(qs("#topbar-avatar"), profile);
+  renderAvatar(qs("#hero-avatar"), profile);
+  setText("#hero-level", String(profile.level || 1));
 
   try {
     const data = await withTimeout(
