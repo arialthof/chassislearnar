@@ -74,7 +74,7 @@
             <i data-lucide="history"></i>
             <span>Riwayat</span>
           </a>
-          <a class="nav-item" href="profil.html" data-soon="Profil">
+          <a class="nav-item" href="#" data-profile-settings>
             <i data-lucide="user-round"></i>
             <span>Profil</span>
           </a>
@@ -192,8 +192,8 @@
                 </div>
                 <a
                   class="dropdown__item"
-                  href="profil.html"
-                  data-soon="Profil"
+                  href="#"
+                  data-profile-settings
                   role="menuitem"
                 >
                   <i data-lucide="user-round"></i>
@@ -202,7 +202,7 @@
                 <a
                   class="dropdown__item"
                   href="#"
-                  data-soon="Pengaturan"
+                  data-profile-settings
                   role="menuitem"
                 >
                   <i data-lucide="settings"></i>
@@ -231,9 +231,8 @@
                 Halo, <span id="hero-name">Siswa</span>
                 <span class="wave" aria-hidden="true">👋</span>
               </h2>
-              <p>
-                Semangat belajar hari ini! Lanjutkan materi sistem chassis dan
-                kumpulkan koin sebanyak mungkin.
+              <p class="hero-card__fullname" id="hero-fullname">
+                Nama lengkap
               </p>
 
               <div class="hero-card__meta">
@@ -391,7 +390,7 @@
                 </span>
                 <span>Kelas</span>
               </a>
-              <a class="quick-item" href="profil.html" data-soon="Profil">
+              <a class="quick-item" href="#" data-profile-settings>
                 <span class="quick-icon quick-icon--slate">
                   <i data-lucide="user-round"></i>
                 </span>
@@ -518,13 +517,89 @@
             <i data-lucide="clipboard-check"></i>
             <span>Kuis</span>
           </a>
-          <a class="bottom-nav__item" href="profil.html" data-soon="Profil">
+          <a class="bottom-nav__item" href="#" data-profile-settings>
             <i data-lucide="user-round"></i>
             <span>Profil</span>
           </a>
         </nav>
       </div>
     </div>
+
+    <!-- Pengaturan profil ------------------------------------------------ -->
+    <dialog
+      class="modal"
+      id="profile-settings-dialog"
+      aria-labelledby="profile-settings-title"
+    >
+      <form class="modal__card" id="profile-settings-form" novalidate>
+        <button
+          type="button"
+          class="modal__close"
+          id="profile-settings-close"
+          aria-label="Tutup pengaturan profil"
+        >
+          <i data-lucide="x"></i>
+        </button>
+
+        <div class="modal__icon"><i data-lucide="settings"></i></div>
+        <h2 id="profile-settings-title">Pengaturan Profil</h2>
+        <p>Ubah nama panggilan yang muncul di sapaan dashboard.</p>
+
+        <div class="profile-settings__identity">
+          <div>
+            <span>Nama lengkap</span>
+            <strong id="profile-settings-fullname">—</strong>
+          </div>
+          <div>
+            <span>Email</span>
+            <strong id="profile-settings-email">—</strong>
+          </div>
+          <div>
+            <span>Kelas</span>
+            <strong id="profile-settings-kelas">—</strong>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="profile-settings-nickname">Nama panggilan</label>
+          <div class="input-wrap">
+            <i data-lucide="user-round"></i>
+            <input
+              class="input"
+              id="profile-settings-nickname"
+              name="nama_panggilan"
+              type="text"
+              autocomplete="nickname"
+              maxlength="30"
+              placeholder="Contoh: Bagas"
+            />
+          </div>
+          <span class="field-hint">
+            Kosongkan untuk memakai nama depan. Panjang 2–30 karakter.
+          </span>
+          <span class="field-error">
+            Nama panggilan harus 2–30 karakter.
+          </span>
+        </div>
+
+        <div class="profile-settings__actions">
+          <button
+            type="button"
+            class="btn btn-ghost"
+            id="profile-settings-cancel"
+          >
+            Batal
+          </button>
+          <button
+            type="submit"
+            class="btn btn-primary"
+            id="profile-settings-save"
+          >
+            Simpan
+          </button>
+        </div>
+      </form>
+    </dialog>
 
     <!-- Error boot ------------------------------------------------------ -->
     <div

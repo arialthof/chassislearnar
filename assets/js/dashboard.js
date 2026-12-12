@@ -21,9 +21,15 @@ import {
   escapeHtml,
   renderAvatar,
   withTimeout,
+  setFieldError,
+  clearFieldError,
+  setButtonLoading,
 } from "./ui.js";
 
 const DASHBOARD_DATA_TIMEOUT_MS = 10000;
+const PROFILE_SAVE_TIMEOUT_MS = 8000;
+const DEMO_SESSION_KEY = "cla_demo_session";
+const DEMO_ACCOUNT_KEY = "cla_demo_account";
 const KELAS_XI = ["XI TKR 1", "XI TKR 2"];
 
 window.__CLA_DASHBOARD_BOOTED__ = true;
@@ -57,16 +63,12 @@ async function initDashboard(authSession) {
 
   const profile = authSession.profile;
   const displayName = profile.nama_lengkap || "Siswa";
-  const kelas =
-    profile.kelas_nama ||
-    (typeof profile.kelas === "string" ? profile.kelas : profile.kelas?.nama) ||
-    "Kelas belum diatur";
+  const kelas = getKelasName(profile);
   const roleLabel = profile.role === "guru" ? "Guru" : "Siswa";
 
   document.title = `Dashboard — ${displayName} | ChassisLearnAr`;
 
   setText("#greeting", getGreeting());
-  setText("#hero-name", firstName(displayName));
   setText("#hero-kelas", kelas);
   setText("#sidebar-name", displayName);
   setText("#sidebar-role", `${roleLabel} · ${kelas}`);
@@ -74,6 +76,7 @@ async function initDashboard(authSession) {
   setText("#topbar-role", roleLabel);
   setText("#dropdown-name", displayName);
   setText("#dropdown-email", profile.email || "");
+  renderHeroIdentity(profile);
 
   const demoBadge = qs("#demo-badge");
   if (demoBadge) demoBadge.hidden = !authSession.demo;
@@ -122,6 +125,7 @@ async function initDashboard(authSession) {
   initLucide();
   initSidebar();
   initDropdown(qs("#profile-trigger"), qs("#profile-dropdown"));
+  initProfileSettings(authSession);
   initSoonLinks();
   bindLogout();
   bindSearch();
@@ -534,6 +538,148 @@ function renderListError(selector, title) {
    Interactions
    -------------------------------------------------------------------------- */
 
+function initProfileSettings(authSession) {
+  const dialog = qs("#profile-settings-dialog");
+  const form = qs("#profile-settings-form");
+  const input = qs("#profile-settings-nickname");
+  const saveButton = qs("#profile-settings-save");
+  if (!dialog || !form || !input || !saveButton) return;
+
+  const profile = authSession.profile;
+  const fullNameEl = qs("#profile-settings-fullname");
+  const emailEl = qs("#profile-settings-email");
+  const kelasEl = qs("#profile-settings-kelas");
+  const closeButton = qs("#profile-settings-close");
+  const cancelButton = qs("#profile-settings-cancel");
+
+  if (fullNameEl) fullNameEl.textContent = profile.nama_lengkap || "—";
+  if (emailEl) emailEl.textContent = profile.email || "—";
+  if (kelasEl) kelasEl.textContent = getKelasName(profile);
+
+  const close = () => {
+    if (typeof dialog.close === "function") {
+      dialog.close();
+    } else {
+      dialog.removeAttribute("open");
+    }
+  };
+
+  const open = () => {
+    clearFieldError(input);
+    input.value = profile.nama_panggilan || "";
+    if (typeof dialog.showModal === "function") {
+      dialog.showModal();
+    } else {
+      dialog.setAttribute("open", "");
+    }
+    window.setTimeout(() => input.focus(), 0);
+  };
+
+  qsa("[data-profile-settings]").forEach((trigger) => {
+    trigger.addEventListener("click", (event) => {
+      event.preventDefault();
+      open();
+    });
+  });
+
+  closeButton?.addEventListener("click", close);
+  cancelButton?.addEventListener("click", close);
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) close();
+  });
+
+  input.addEventListener("input", () => clearFieldError(input));
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    clearFieldError(input);
+
+    const raw = input.value.trim().replace(/\s+/g, " ");
+    const nickname = raw || null;
+
+    if (nickname && (nickname.length < 2 || nickname.length > 30)) {
+      setFieldError(input, "Nama panggilan harus 2–30 karakter.");
+      input.focus();
+      return;
+    }
+
+    if (nickname === (profile.nama_panggilan || null)) {
+      close();
+      return;
+    }
+
+    setButtonLoading(saveButton, true, "Menyimpan...");
+
+    try {
+      if (authSession.demo) {
+        profile.nama_panggilan = nickname;
+        persistDemoProfile(profile);
+      } else {
+        if (!isSupabaseConfigured || !supabase) {
+          throw new Error("Layanan profil belum siap.");
+        }
+
+        const { data, error } = await withTimeout(
+          supabase
+            .from("profiles")
+            .update({ nama_panggilan: nickname })
+            .eq("id", profile.id)
+            .select("nama_panggilan")
+            .maybeSingle(),
+          PROFILE_SAVE_TIMEOUT_MS,
+          "Menyimpan nama panggilan"
+        );
+
+        if (error) throw error;
+        profile.nama_panggilan = data?.nama_panggilan ?? nickname;
+      }
+
+      renderHeroIdentity(profile);
+      close();
+      showToast(
+        nickname
+          ? `Nama panggilan diperbarui menjadi “${nickname}”.`
+          : "Nama panggilan dikosongkan. Sapaan memakai nama depan.",
+        "success"
+      );
+    } catch (error) {
+      console.error("[ChassisLearnAr] Gagal menyimpan nama panggilan:", error);
+      showToast(
+        error?.name === "TimeoutError"
+          ? "Penyimpanan terlalu lama. Periksa koneksi internet lalu coba lagi."
+          : "Gagal menyimpan nama panggilan. Periksa koneksi internet lalu coba lagi.",
+        "error",
+        6000
+      );
+    } finally {
+      setButtonLoading(saveButton, false);
+    }
+  });
+}
+
+function persistDemoProfile(profile) {
+  try {
+    localStorage.setItem(DEMO_SESSION_KEY, JSON.stringify(profile));
+
+    const raw = localStorage.getItem(DEMO_ACCOUNT_KEY);
+    if (!raw) return;
+
+    const account = JSON.parse(raw);
+    if (
+      account &&
+      String(account.email || "").toLowerCase() ===
+        String(profile.email || "").toLowerCase()
+    ) {
+      localStorage.setItem(
+        DEMO_ACCOUNT_KEY,
+        JSON.stringify({ ...account, nama_panggilan: profile.nama_panggilan })
+      );
+    }
+  } catch (error) {
+    console.warn("[ChassisLearnAr] Gagal menyimpan profil demo:", error);
+  }
+}
+
 function bindLogout() {
   qsa("#logout-btn, #sidebar-logout").forEach((button) => {
     button.addEventListener("click", async () => {
@@ -596,6 +742,24 @@ function showWelcome(authSession) {
 /* --------------------------------------------------------------------------
    Helpers
    -------------------------------------------------------------------------- */
+
+function getHeroName(profile) {
+  const nickname = String(profile?.nama_panggilan || "").trim();
+  return nickname || firstName(profile?.nama_lengkap || "");
+}
+
+function getKelasName(profile) {
+  return (
+    profile.kelas_nama ||
+    (typeof profile.kelas === "string" ? profile.kelas : profile.kelas?.nama) ||
+    "Kelas belum diatur"
+  );
+}
+
+function renderHeroIdentity(profile) {
+  setText("#hero-name", getHeroName(profile));
+  setText("#hero-fullname", profile.nama_lengkap || "Siswa");
+}
 
 function setText(selector, value) {
   const element = qs(selector);

@@ -14,8 +14,12 @@ Yang sudah tersedia:
 
 - Halaman login dan daftar (split-screen di desktop, sederhana di ponsel).
 - Mode demo opsional (nonaktif secara default karena Supabase sudah terhubung).
-- Dashboard siswa: sapaan, statistik belajar, akses cepat, lanjut belajar,
-  leaderboard angkatan XI, dan aktivitas terbaru.
+- Dashboard siswa: sapaan memakai nama panggilan, nama lengkap di bawah
+  sapaan, statistik belajar, akses cepat, lanjut belajar, leaderboard angkatan
+  XI, dan aktivitas terbaru.
+- Pengaturan profil lewat dialog di dashboard: siswa dapat mengisi atau
+  mengosongkan nama panggilan (2–30 karakter). Jika kosong, sapaan memakai
+  nama depan. Nama di sidebar, topbar, dan leaderboard tetap nama lengkap.
 - Pendaftaran saat ini dibuka untuk siswa **XI TKR 1** dan **XI TKR 2**.
   Leaderboard menggabungkan kedua kelas; koin yang ditampilkan adalah total
   kumulatif, bukan koin mingguan.
@@ -31,8 +35,9 @@ Yang sudah tersedia:
   `progress_materi`, dan `game_progress`.
 
 Belum dikerjakan: halaman materi, halaman kuis, game Chassis Garage, halaman
-profil/riwayat, dan panel guru. Tautan ke halaman tersebut saat ini menampilkan
-notifikasi "segera hadir".
+profil/riwayat lengkap, dan panel guru. Tautan yang belum tersedia menampilkan
+notifikasi "segera hadir"; tautan **Profil** di dashboard membuka dialog
+pengaturan profil.
 
 ## Teknologi
 
@@ -229,7 +234,9 @@ chassislearnar/
   skor tidak bisa dipalsukan dari browser. Kebijakan insert `hasil_kuis`
   sengaja belum dibuka.
 - Trigger `protect_profile_fields` mencegah siswa mengubah `role`, `status`,
-  `koin`, `xp`, `level`, dan `kelas_id` miliknya sendiri.
+  `koin`, `xp`, `level`, dan `kelas_id` miliknya sendiri. Siswa tetap boleh
+  mengubah `nama_lengkap` dan `nama_panggilan` miliknya; nama panggilan dibatasi
+  2–30 karakter dan tidak diekspos di leaderboard.
 - Leaderboard memakai view `public.leaderboard` yang hanya mengekspos kolom
   publik (tanpa email). Dashboard memfilter siswa dari XI TKR 1 dan XI TKR 2,
   lalu mengurutkan berdasarkan total koin, XP, dan nama.
