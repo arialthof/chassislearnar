@@ -446,8 +446,10 @@
 .hero-card {
   position: relative;
   display: flex;
-  min-height: 236px;
+  min-height: 280px;
   align-items: center;
+  justify-content: space-between;
+  gap: clamp(1.5rem, 4vw, 4rem);
   overflow: hidden;
   padding: clamp(1.4rem, 3vw, 2.5rem);
   border-radius: var(--radius-xl);
@@ -488,26 +490,28 @@
 .hero-card__content {
   position: relative;
   z-index: 2;
-  width: min(100%, 610px);
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 640px;
 }
 
 /* Foto profil / lapisan identitas */
 .hero-card__identity {
-  position: absolute;
-  top: clamp(1.4rem, 3vw, 2.35rem);
-  right: clamp(1.4rem, 3vw, 2.35rem);
+  position: relative;
   z-index: 3;
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: center;
+  align-self: center;
 }
 
 .hero-card__identity::before {
   content: "";
   position: absolute;
-  inset: -22px;
+  inset: -26px;
   z-index: 0;
-  border-radius: 48px;
+  border-radius: 68px;
   background: radial-gradient(
     circle,
     rgba(255, 255, 255, 0.2) 0%,
@@ -520,12 +524,12 @@
   position: relative;
   z-index: 2;
   display: grid;
-  width: clamp(116px, 12.5vw, 154px);
+  width: clamp(200px, 16.5vw, 236px);
   aspect-ratio: 1;
   place-items: center;
-  padding: 7px;
+  padding: 9px;
   border: 1px solid rgba(255, 255, 255, 0.55);
-  border-radius: 26px;
+  border-radius: 34px;
   color: #fff;
   background: linear-gradient(
     145deg,
@@ -535,7 +539,7 @@
   box-shadow: 0 18px 40px rgba(2, 60, 120, 0.28),
     inset 0 1px 0 rgba(255, 255, 255, 0.5);
   backdrop-filter: blur(8px);
-  font-size: clamp(1.9rem, 3.2vw, 2.7rem);
+  font-size: clamp(2.5rem, 4vw, 3.4rem);
   font-weight: 800;
   letter-spacing: 0.02em;
   text-shadow: 0 2px 10px rgba(2, 60, 120, 0.25);
@@ -551,20 +555,20 @@
 .hero-avatar::before {
   inset: -11px;
   border: 1px solid rgba(255, 255, 255, 0.28);
-  border-radius: 36px;
+  border-radius: 48px;
 }
 
 .hero-avatar::after {
-  inset: 6px;
+  inset: 8px;
   border: 1px solid rgba(255, 255, 255, 0.24);
-  border-radius: 20px;
+  border-radius: 26px;
 }
 
 .hero-avatar img {
   display: block;
   width: 100%;
   height: 100%;
-  border-radius: 20px;
+  border-radius: 26px;
   object-fit: cover;
 }
 
@@ -576,20 +580,20 @@
   display: inline-flex;
   align-items: center;
   gap: 0.28rem;
-  padding: 0.32rem 0.6rem;
+  padding: 0.36rem 0.68rem;
   border: 1px solid rgba(255, 255, 255, 0.9);
   border-radius: var(--radius-full);
   color: var(--brand-navy);
   background: #fff;
   box-shadow: 0 8px 18px rgba(2, 60, 120, 0.22);
-  font-size: 0.68rem;
+  font-size: 0.72rem;
   font-weight: 800;
   line-height: 1;
 }
 
 .hero-level svg {
-  width: 13px;
-  height: 13px;
+  width: 14px;
+  height: 14px;
   color: var(--warning);
 }
 
@@ -665,93 +669,6 @@
 
 .hero-card__actions .btn {
   min-height: 44px;
-}
-
-.hero-card__art {
-  position: absolute;
-  right: clamp(5rem, 8vw, 8rem);
-  bottom: -6px;
-  z-index: 1;
-  width: min(37%, 380px);
-  opacity: 0.9;
-  pointer-events: none;
-}
-
-.hero-card__art > img {
-  width: 100%;
-  height: auto;
-  opacity: 0.5;
-}
-
-.hero-orbit {
-  position: absolute;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 50%;
-}
-
-.hero-orbit--1 {
-  top: -55px;
-  right: 8%;
-  width: 220px;
-  height: 220px;
-}
-
-.hero-orbit--2 {
-  top: -18px;
-  right: 22%;
-  width: 120px;
-  height: 120px;
-  border-style: dashed;
-}
-
-.hero-float {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  padding: 0.5rem 0.65rem;
-  border: 1px solid rgba(255, 255, 255, 0.7);
-  border-radius: 11px;
-  color: var(--brand-navy);
-  background: rgba(255, 255, 255, 0.9);
-  box-shadow: 0 10px 24px rgba(2, 132, 199, 0.18);
-  backdrop-filter: blur(10px);
-  animation: float-y 6s ease-in-out infinite;
-}
-
-.hero-float svg {
-  width: 15px;
-  height: 15px;
-  color: var(--sky-600);
-}
-
-.hero-float span {
-  font-size: 0.72rem;
-  font-weight: 800;
-  line-height: 1;
-}
-
-.hero-float small {
-  display: block;
-  color: var(--muted);
-  font-size: 0.58rem;
-  font-weight: 600;
-  line-height: 1.2;
-}
-
-.hero-float--xp {
-  top: 12%;
-  left: -8%;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.1rem;
-  animation-delay: -1.8s;
-}
-
-.hero-float--coin {
-  right: 3%;
-  bottom: 18%;
-  animation-delay: -3.4s;
 }
 
 /* Stats */
@@ -1356,40 +1273,39 @@
   .stats-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-
-  .hero-card__art {
-    right: 5.5rem;
-    width: 32%;
-    opacity: 0.55;
-  }
 }
 
 @media (max-width: 900px) {
   .hero-card {
     min-height: 220px;
-  }
-
-  .hero-card__art {
-    display: none;
+    gap: 1.5rem;
   }
 
   .hero-card__content {
-    width: 100%;
+    max-width: none;
   }
 
-  .hero-card__identity {
-    top: 1.15rem;
-    right: 1.15rem;
+  .hero-card__identity::before {
+    border-radius: 54px;
   }
 
   .hero-avatar {
-    width: 108px;
+    width: 176px;
+    border-radius: 28px;
+    font-size: 2.3rem;
   }
 
-  .hero-card__greeting,
-  .hero-card h2,
-  .hero-card__content > p {
-    max-width: calc(100% - 8.6rem);
+  .hero-avatar::before {
+    border-radius: 38px;
+  }
+
+  .hero-avatar::after {
+    inset: 6px;
+    border-radius: 20px;
+  }
+
+  .hero-avatar img {
+    border-radius: 20px;
   }
 
   .dashboard-grid {
@@ -1427,40 +1343,42 @@
   }
 
   .hero-card {
+    display: block;
     min-height: 0;
     padding: 1.25rem 1.1rem 1.3rem;
     border-radius: 22px;
   }
 
   .hero-card__identity {
+    position: absolute;
     top: 1.25rem;
     right: 1rem;
   }
 
   .hero-card__identity::before {
-    inset: -14px;
-    border-radius: 34px;
+    inset: -16px;
+    border-radius: 40px;
   }
 
   .hero-avatar {
-    width: 84px;
-    padding: 5px;
+    width: 100px;
+    padding: 6px;
     border-radius: 18px;
-    font-size: 1.55rem;
+    font-size: 1.8rem;
   }
 
   .hero-avatar::before {
     inset: -8px;
-    border-radius: 26px;
+    border-radius: 27px;
   }
 
   .hero-avatar::after {
-    inset: 4px;
+    inset: 5px;
     border-radius: 14px;
   }
 
   .hero-avatar img {
-    border-radius: 13px;
+    border-radius: 14px;
   }
 
   .hero-level {
@@ -1479,7 +1397,7 @@
   .hero-card__greeting,
   .hero-card h2,
   .hero-card__content > p {
-    max-width: calc(100% - 6.6rem);
+    max-width: calc(100% - 7rem);
   }
 
   .hero-card h2 {
@@ -1627,9 +1545,9 @@
   }
 
   .hero-avatar {
-    width: 76px;
+    width: 88px;
     border-radius: 16px;
-    font-size: 1.4rem;
+    font-size: 1.6rem;
   }
 
   .hero-avatar::before {
@@ -1647,7 +1565,7 @@
   .hero-card__greeting,
   .hero-card h2,
   .hero-card__content > p {
-    max-width: calc(100% - 6rem);
+    max-width: calc(100% - 6.4rem);
   }
 
   .hero-card__actions {

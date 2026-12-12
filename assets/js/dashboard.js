@@ -97,7 +97,6 @@ async function initDashboard(authSession) {
     renderContinue(data.continueLearning);
     renderLeaderboard(data.leaderboard, profile.id);
     renderActivities(data.activities);
-    renderHeroHighlights(profile, data.stats);
 
     setText(
       "#hero-streak",
@@ -439,16 +438,6 @@ function renderActivities(rows) {
   initLucide();
 }
 
-function renderHeroHighlights(profile, stats) {
-  setText("#hero-xp", `${formatNumber(profile.xp)} XP`);
-  setText("#hero-koin", formatNumber(stats.koin));
-
-  const xpFloat = qs("#hero-xp-float");
-  const koinFloat = qs("#hero-koin-float");
-  if (xpFloat) xpFloat.hidden = false;
-  if (koinFloat) koinFloat.hidden = false;
-}
-
 function showBootError(error) {
   const main = qs("#dashboard-main");
   if (main) main.setAttribute("aria-busy", "false");
@@ -501,8 +490,6 @@ function renderDashboardError() {
   );
 
   setText("#hero-streak", "Data belum tersedia");
-  setText("#hero-xp", "–");
-  setText("#hero-koin", "–");
 
   renderContinueError();
   renderListError("#leaderboard", "Peringkat belum bisa dimuat");
