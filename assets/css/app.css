@@ -507,7 +507,7 @@
   position: absolute;
   inset: -22px;
   z-index: 0;
-  border-radius: 50%;
+  border-radius: 48px;
   background: radial-gradient(
     circle,
     rgba(255, 255, 255, 0.2) 0%,
@@ -525,7 +525,7 @@
   place-items: center;
   padding: 7px;
   border: 1px solid rgba(255, 255, 255, 0.55);
-  border-radius: 50%;
+  border-radius: 26px;
   color: #fff;
   background: linear-gradient(
     145deg,
@@ -545,25 +545,26 @@
 .hero-avatar::after {
   content: "";
   position: absolute;
-  border-radius: 50%;
   pointer-events: none;
 }
 
 .hero-avatar::before {
   inset: -11px;
   border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 36px;
 }
 
 .hero-avatar::after {
   inset: 6px;
   border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 20px;
 }
 
 .hero-avatar img {
   display: block;
   width: 100%;
   height: 100%;
-  border-radius: 50%;
+  border-radius: 20px;
   object-fit: cover;
 }
 
@@ -1438,20 +1439,28 @@
 
   .hero-card__identity::before {
     inset: -14px;
+    border-radius: 34px;
   }
 
   .hero-avatar {
     width: 84px;
     padding: 5px;
+    border-radius: 18px;
     font-size: 1.55rem;
   }
 
   .hero-avatar::before {
     inset: -8px;
+    border-radius: 26px;
   }
 
   .hero-avatar::after {
     inset: 4px;
+    border-radius: 14px;
+  }
+
+  .hero-avatar img {
+    border-radius: 13px;
   }
 
   .hero-level {
@@ -1613,9 +1622,26 @@
     right: 0.9rem;
   }
 
+  .hero-card__identity::before {
+    border-radius: 30px;
+  }
+
   .hero-avatar {
     width: 76px;
+    border-radius: 16px;
     font-size: 1.4rem;
+  }
+
+  .hero-avatar::before {
+    border-radius: 24px;
+  }
+
+  .hero-avatar::after {
+    border-radius: 12px;
+  }
+
+  .hero-avatar img {
+    border-radius: 12px;
   }
 
   .hero-card__greeting,
