@@ -2,15 +2,17 @@
 
 ## Dokumentasi
 
-- [ ] GAME_SPEC.md diperbarui.
+- [x] GAME_SPEC.md diperbarui.
+- [x] GAME_RULES.md diperbarui.
+- [x] STAGE_1_BASELINE.md dibuat dan mencatat hasil pemeriksaan.
 - [ ] GAME_RULES.md diperbarui jika rule berubah.
-- [ ] Change request dicatat jika ada perubahan spesifikasi.
-- [ ] Catatan migration tersedia.
-- [ ] Fitur yang ditunda tercatat.
+- [x] Change request dicatat jika ada perubahan spesifikasi.
+- [ ] Catatan migration tersedia untuk tahap backend berikutnya.
+- [x] Fitur yang ditunda tercatat.
 
 ## Frontend
 
-- [ ] Menu game dapat dibuka.
+- [x] Menu game dapat dibuka melalui game.html pada server lokal.
 - [ ] Garasi dapat dibuka dan ditutup.
 - [ ] Kontrol gas dan rem berfungsi.
 - [ ] Keyboard dan layar sentuh berfungsi.
