@@ -210,45 +210,23 @@ export function clearLocalAuth() {
    -------------------------------------------------------------------------- */
 
 async function waitForInitialSession(client, timeoutMs) {
-  const getSessionPromise = client.auth.getSession();
+  const first = await withTimeout(
+    client.auth.getSession(),
+    timeoutMs,
+    "Pemuatan sesi"
+  );
 
-  if (typeof client.auth.onAuthStateChange !== "function") {
-    return withTimeout(getSessionPromise, timeoutMs, "Pemuatan sesi");
-  }
+  if (first?.data?.session || first?.error) return first;
 
-  let initialSessionResolved = false;
-  let unsubscribe = null;
+  // Satu retry kecil menutup race ketika tab baru baru saja membuka sesi
+  // Supabase setelah navigasi dari dashboard.
+  await new Promise((resolve) => window.setTimeout(resolve, 300));
 
-  const initialState = new Promise((resolve) => {
-    const subscriptionResult = client.auth.onAuthStateChange(
-      (event, nextSession) => {
-        if (initialSessionResolved) return;
-        if (event !== "INITIAL_SESSION") return;
-
-        initialSessionResolved = true;
-        resolve({ data: { session: nextSession || null }, error: null });
-      }
-    );
-
-    const subscriptionData = subscriptionResult?.data;
-    unsubscribe =
-      subscriptionData?.subscription?.unsubscribe ||
-      subscriptionResult?.subscription?.unsubscribe ||
-      subscriptionResult?.unsubscribe;
-  });
-
-  try {
-    return await Promise.race([
-      initialState,
-      withTimeout(getSessionPromise, timeoutMs, "Pemuatan sesi"),
-    ]);
-  } finally {
-    try {
-      unsubscribe?.();
-    } catch {
-      // Langganan auth hanya dipakai sementara untuk proses pemulihan sesi.
-    }
-  }
+  return withTimeout(
+    client.auth.getSession(),
+    timeoutMs,
+    "Pemuatan sesi"
+  );
 }
 
 function redirectToLogin(query = "") {

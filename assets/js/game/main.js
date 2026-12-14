@@ -149,6 +149,7 @@ window.__CLA_GAME_BOOTED__ = true;
 
 try {
   initLucide();
+  setText("#game-boot-detail", "Memeriksa sesi login...");
   session = await requireAuth({ redirectOnInvalid: false });
 
   if (session) {
@@ -166,6 +167,7 @@ try {
    -------------------------------------------------------------------------- */
 
 async function initGame(authSession) {
+  setText("#game-boot-detail", "Memuat profil dan komponen chassis...");
   session = authSession;
   profile = session.profile || {};
 
@@ -180,6 +182,7 @@ async function initGame(authSession) {
   const demoBadge = qs("#game-demo-badge");
   if (demoBadge) demoBadge.hidden = !session.demo;
 
+  setText("#game-boot-detail", "Memuat progres garasi...");
   levels = await loadGameProgress(authSession);
   bestDistance = readPreviewBest();
   runState = createRunState(bestDistance);
@@ -189,6 +192,7 @@ async function initGame(authSession) {
   componentDialog = qs("#component-dialog");
   bindDialog();
 
+  setText("#game-boot-detail", "Menyiapkan lintasan dan kontrol...");
   const canvas = qs("#game-canvas");
   if (!canvas) throw new Error("Canvas game tidak ditemukan.");
 
