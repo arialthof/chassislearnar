@@ -18,8 +18,9 @@ const DASHBOARD_URL = new URL("../../dashboard.html", import.meta.url);
 
 export async function requireAuth(options = {}) {
   const redirectOnInvalid = options.redirectOnInvalid !== false;
+  const allowDemoFallback = options.allowDemoFallback === true;
   if (!isSupabaseConfigured) {
-    return getDemoSession(redirectOnInvalid);
+    return getDemoSession(redirectOnInvalid, allowDemoFallback);
   }
 
   if (!supabase) {
@@ -40,7 +41,10 @@ export async function requireAuth(options = {}) {
   } catch (error) {
     // Timeout atau keadaan pemulihan sementara tidak boleh langsung dianggap
     // logout. Pemakai tetap melihat halaman loading/error milik halaman tujuan.
-    if (error?.name === "TimeoutError") throw error;
+    if (error?.name === "TimeoutError") {
+      if (allowDemoFallback) return getDemoSession(true, true);
+      throw error;
+    }
 
     console.warn("[ChassisLearnAr] Gagal memuat sesi:", error);
 
@@ -52,14 +56,17 @@ export async function requireAuth(options = {}) {
 
     if (invalidSession) {
       clearLocalAuth();
+      if (allowDemoFallback) return getDemoSession(true, true);
       if (redirectOnInvalid) redirectToLogin("error=sesi");
       return null;
     }
 
+    if (allowDemoFallback) return getDemoSession(true, true);
     throw error;
   }
 
   if (!session) {
+    if (allowDemoFallback) return getDemoSession(true, true);
     if (redirectOnInvalid) redirectToLogin();
     return null;
   }
@@ -135,10 +142,28 @@ export async function requireRole(role) {
    Demo session
    -------------------------------------------------------------------------- */
 
-function getDemoSession(redirectOnInvalid = true) {
+function getDemoSession(redirectOnInvalid = true, allowGuest = false) {
   try {
     const raw = localStorage.getItem(DEMO_SESSION_KEY);
     if (!raw) {
+      if (allowGuest) {
+        return {
+          profile: {
+            id: "guest-demo-user",
+            nama_lengkap: "Siswa Demo",
+            nama_panggilan: "Demo",
+            email: "demo@chassislearnar.id",
+            role: "siswa",
+            status: "aktif",
+            koin: 0,
+            xp: 0,
+            level: 1,
+          },
+          user: null,
+          session: null,
+          demo: true,
+        };
+      }
       if (redirectOnInvalid) redirectToLogin();
       return null;
     }

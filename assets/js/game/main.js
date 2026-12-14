@@ -151,10 +151,19 @@ window.__CLA_RUN_STATE__ = runState;
 
 window.__CLA_GAME_BOOTED__ = true;
 
+const bootSafetyTimer = window.setTimeout(() => {
+  if (document.getElementById("screen-boot")?.hidden === false) {
+    showBootError({ name: "BootTimeoutError" });
+  }
+}, 12000);
+
 try {
   initLucide();
   setText("#game-boot-detail", "Memeriksa sesi login...");
-  session = await requireAuth({ redirectOnInvalid: false });
+  session = await requireAuth({
+    redirectOnInvalid: false,
+    allowDemoFallback: true,
+  });
 
   if (session) {
     await initGame(session);
@@ -220,6 +229,7 @@ async function initGame(authSession) {
 
   renderBest();
   showScreen("menu");
+  window.clearTimeout(bootSafetyTimer);
 
   window.addEventListener("pagehide", () => {
     input?.destroy();
@@ -1085,7 +1095,9 @@ function showBootError(error) {
   const message =
     error?.name === "TimeoutError"
       ? "Pemuatan sesi terlalu lama. Periksa koneksi internet, lalu muat ulang halaman."
-      : error?.name === "AuthRequiredError"
+      : error?.name === "BootTimeoutError"
+        ? "Pemuatan game melebihi batas waktu. Muat ulang halaman atau kembali ke dashboard."
+        : error?.name === "AuthRequiredError"
         ? "Sesi login tidak ditemukan atau sudah berakhir. Masuk kembali sebelum membuka game."
         : "Periksa koneksi internet atau coba masuk kembali dari dashboard.";
 
