@@ -17,6 +17,7 @@
 - [ ] Kontrol gas dan rem berfungsi.
 - [ ] Keyboard dan layar sentuh berfungsi.
 - [ ] Jeda, resume, dan akhiri uji berfungsi.
+- [x] Lifecycle run state eksistensial tersedia dalam run-state.js.
 - [x] Parameter fisika dan kamera terpusat dalam game/config.js.
 - [x] Input keyboard dan pointer memiliki state terpisah.
 - [ ] Hasil lintasan ditampilkan.

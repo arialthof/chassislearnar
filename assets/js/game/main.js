@@ -17,6 +17,7 @@ import {
 } from "../ui.js";
 import { createScene } from "./scene.js";
 import { createInput } from "./input.js";
+import { createRunState, RUN_STATUS } from "./run-state.js";
 
 const PREVIEW_BEST_KEY = "cla_game_preview_best";
 const DEMO_GAME_KEY = "cla_demo_game_progress";
@@ -134,6 +135,8 @@ let input = null;
 let currentScreen = "boot";
 let lastHudUpdate = 0;
 let componentDialog = null;
+let runState = createRunState(0);
+window.__CLA_RUN_STATE__ = runState;
 
 window.__CLA_GAME_BOOTED__ = true;
 
@@ -172,6 +175,8 @@ async function initGame(authSession) {
 
   levels = await loadGameProgress(authSession);
   bestDistance = readPreviewBest();
+  runState = createRunState(bestDistance);
+  window.__CLA_RUN_STATE__ = runState;
   renderLevels();
 
   componentDialog = qs("#component-dialog");
@@ -380,10 +385,14 @@ function showScreen(name) {
 function bindMenu() {
   qs("#game-start")?.addEventListener("click", startRun);
   qs("#game-open-garage")?.addEventListener("click", () => {
+    runState.reset();
     renderLevels();
     showScreen("garage");
   });
-  qs("#garage-back")?.addEventListener("click", () => showScreen("menu"));
+  qs("#garage-back")?.addEventListener("click", () => {
+    runState.reset();
+    showScreen("menu");
+  });
 }
 
 function bindGarage() {
@@ -399,6 +408,11 @@ function bindGarage() {
 
 function startRun() {
   if (!scene) return;
+  if (runState.status === RUN_STATUS.SUBMITTED || runState.status === RUN_STATUS.FAILED) {
+    runState.reset();
+  }
+  runState.setBest(bestDistance);
+  if (!runState.start()) return;
   input?.reset();
   scene.setBest(bestDistance);
   scene.startRun({ best: bestDistance });
@@ -421,6 +435,7 @@ function handleTick(data) {
 function updateHud(data) {
   const distance = Math.max(0, Math.floor(data.distance || 0));
   const fuel = Math.max(0, Math.min(100, Math.round(data.fuel ?? 100)));
+  runState.update({ distance, fuel });
   const currentBest = Math.max(bestDistance, distance);
 
   setText("#hud-distance", `${formatNumber(distance)} m`);
@@ -439,6 +454,8 @@ function updateHud(data) {
 
 function handleRunEnd(result) {
   const distance = Math.max(0, Math.floor(result.distance || 0));
+  const fuel = Math.max(0, Math.min(100, Math.floor(result.fuel ?? 0)));
+  runState.end(result.reason || "manual", distance, fuel);
   const previousBest = bestDistance;
   savePreviewBest(distance);
   scene?.setBest(bestDistance);
@@ -470,6 +487,7 @@ function handleRunEnd(result) {
   setText("#result-distance", `${formatNumber(distance)} m`);
   setText("#result-best", `${formatNumber(bestDistance)} m`);
   setText("#result-coins", "0");
+  runState.setReward(0, 0);
 
   const icon = qs("#result-icon");
   if (icon) {
@@ -485,7 +503,10 @@ function bindResult() {
     renderLevels();
     showScreen("garage");
   });
-  qs("#result-menu")?.addEventListener("click", () => showScreen("menu"));
+  qs("#result-menu")?.addEventListener("click", () => {
+    runState.reset();
+    showScreen("menu");
+  });
 }
 
 /* --------------------------------------------------------------------------
@@ -499,6 +520,7 @@ function bindPause() {
     scene?.endRun();
   });
   qs("#pause-menu")?.addEventListener("click", () => {
+    runState.reset();
     scene?.stop({ toGarage: true });
     input?.reset();
     showScreen("menu");
@@ -507,6 +529,7 @@ function bindPause() {
 
 function togglePause() {
   if (currentScreen === "playing") {
+    runState.pause();
     scene?.pause();
     input?.reset();
     showScreen("pause");
@@ -519,6 +542,7 @@ function togglePause() {
 }
 
 function resumeRun() {
+  if (!runState.resume()) return;
   scene?.resume();
   showScreen("playing");
 }
@@ -526,6 +550,7 @@ function resumeRun() {
 function bindKeyboardAndVisibility() {
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && currentScreen === "playing") {
+      runState.pause();
       input?.reset();
       scene?.pause();
       showScreen("pause");
