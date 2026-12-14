@@ -526,7 +526,9 @@ function resumeRun() {
 function bindKeyboardAndVisibility() {
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && currentScreen === "playing") {
-      togglePause();
+      input?.reset();
+      scene?.pause();
+      showScreen("pause");
     }
   });
 }

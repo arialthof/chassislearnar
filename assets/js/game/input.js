@@ -22,6 +22,13 @@ export function createInput({ onPause } = {}) {
     brake: document.querySelector("#pedal-brake"),
   };
   const activePointers = new Map();
+  const activeKeys = new Map();
+
+  function updateState(kind) {
+    const pointerActive = [...activePointers.values()].includes(kind);
+    const keyActive = [...activeKeys.values()].includes(kind);
+    setState(kind, pointerActive || keyActive);
+  }
 
   function setState(kind, active) {
     state[kind] = active;
@@ -34,6 +41,7 @@ export function createInput({ onPause } = {}) {
 
   function reset() {
     activePointers.clear();
+    activeKeys.clear();
     setState("gas", false);
     setState("brake", false);
   }
@@ -44,7 +52,7 @@ export function createInput({ onPause } = {}) {
     pedal.addEventListener("pointerdown", (event) => {
       event.preventDefault();
       activePointers.set(event.pointerId, kind);
-      setState(kind, true);
+      updateState(kind);
       try {
         pedal.setPointerCapture(event.pointerId);
       } catch {
@@ -56,8 +64,7 @@ export function createInput({ onPause } = {}) {
       const boundKind = activePointers.get(event.pointerId);
       if (!boundKind) return;
       activePointers.delete(event.pointerId);
-      const stillPressed = [...activePointers.values()].includes(boundKind);
-      setState(boundKind, stillPressed);
+      updateState(boundKind);
     };
 
     pedal.addEventListener("pointerup", release);
@@ -71,13 +78,15 @@ export function createInput({ onPause } = {}) {
 
     if (GAS_KEYS.has(event.code)) {
       event.preventDefault();
-      setState("gas", true);
+      if (!event.repeat) activeKeys.set(event.code, "gas");
+      updateState("gas");
       return;
     }
 
     if (BRAKE_KEYS.has(event.code)) {
       event.preventDefault();
-      setState("brake", true);
+      if (!event.repeat) activeKeys.set(event.code, "brake");
+      updateState("brake");
       return;
     }
 
@@ -92,13 +101,15 @@ export function createInput({ onPause } = {}) {
 
     if (GAS_KEYS.has(event.code)) {
       event.preventDefault();
-      setState("gas", false);
+      activeKeys.delete(event.code);
+      updateState("gas");
       return;
     }
 
     if (BRAKE_KEYS.has(event.code)) {
       event.preventDefault();
-      setState("brake", false);
+      activeKeys.delete(event.code);
+      updateState("brake");
     }
   }
 

@@ -1,25 +1,24 @@
 /* ==========================================================================
    ChassisLearnAr — Chassis Garage scene
-   Renderer Canvas 2D untuk latar garasi dan pratinjau lintasan M1.
-   Fisika kendaraan penuh akan menggantikan bagian update() pada M2.
+   Renderer Canvas 2D dan update fisika lintasan.
    ========================================================================== */
 
-const PX_PER_M = 22;
-const STEP = 1 / 60;
-const MAX_SPEED = 26;
-const MAX_REVERSE = 6;
-const GRAVITY = 1000;
-const ENGINE_ACCEL = 780;
-const BRAKE_ACCEL = 1050;
-const REVERSE_ACCEL = 320;
-const ROLL_RESIST = 45;
-const AIR_TORQUE = 3.4;
-const MAX_AIR_SPIN = 3.6;
-const WHEEL_BASE_HALF = 82;
-const WHEEL_RADIUS = 35;
-const FLIP_ANGLE = 1.25;
+import { GAME_CONFIG, clamp } from "./config.js";
 
-const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+const PX_PER_M = GAME_CONFIG.pxPerMeter;
+const STEP = GAME_CONFIG.simulationStep;
+const MAX_SPEED = GAME_CONFIG.maxSpeed;
+const MAX_REVERSE = GAME_CONFIG.maxReverse;
+const GRAVITY = GAME_CONFIG.gravity;
+const ENGINE_ACCEL = GAME_CONFIG.engineAccel;
+const BRAKE_ACCEL = GAME_CONFIG.brakeAccel;
+const REVERSE_ACCEL = GAME_CONFIG.reverseAccel;
+const ROLL_RESIST = GAME_CONFIG.rollResist;
+const AIR_TORQUE = GAME_CONFIG.airTorque;
+const MAX_AIR_SPIN = GAME_CONFIG.maxAirSpin;
+const WHEEL_BASE_HALF = GAME_CONFIG.wheelBaseHalf;
+const WHEEL_RADIUS = GAME_CONFIG.wheelRadius;
+const FLIP_ANGLE = GAME_CONFIG.flipAngle;
 const lerp = (from, to, amount) => from + (to - from) * amount;
 const normalizeAngle = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
 
@@ -133,6 +132,7 @@ export function createScene(canvas, options = {}) {
     if (!running || paused) return;
     paused = true;
     accumulator = 0;
+    lastFrame = performance.now();
   }
 
   function resume() {
@@ -164,6 +164,7 @@ export function createScene(canvas, options = {}) {
     cancelAnimationFrame(animationId);
     observer?.disconnect();
     window.removeEventListener("resize", resize);
+    document.removeEventListener("visibilitychange", handleVisibilityChange);
   }
 
   /* ------------------------------------------------------------------------
@@ -183,21 +184,29 @@ export function createScene(canvas, options = {}) {
   const observer =
     typeof ResizeObserver === "function" ? new ResizeObserver(resize) : null;
   observer?.observe(canvas);
+  function handleVisibilityChange() {
+    if (document.hidden && running && !paused) pause();
+  }
+
   window.addEventListener("resize", resize);
+  document.addEventListener("visibilitychange", handleVisibilityChange);
   resize();
 
   lastFrame = performance.now();
   animationId = requestAnimationFrame(loop);
 
   function loop(now) {
-    const elapsed = Math.min(0.1, Math.max(0, (now - lastFrame) / 1000));
+    const elapsed = Math.min(
+      0.1,
+      Math.max(0, (now - lastFrame) / 1000)
+    );
     lastFrame = now;
 
-    if (!paused) {
+    if (!paused && running) {
       accumulator += elapsed;
 
       let steps = 0;
-      while (accumulator >= STEP && steps < 5) {
+      while (accumulator >= STEP && steps < GAME_CONFIG.maxSimulationSteps) {
         update(STEP);
         accumulator -= STEP;
         steps += 1;
@@ -308,7 +317,9 @@ export function createScene(canvas, options = {}) {
         carAngVel *= 0.2;
         suspension = clamp(landingSpeed / 1000, 0, 1) * damping;
         carVX *= landingSpeed > 600 ? 0.9 : 0.97;
-        if (landingSpeed > 220) spawnLandingDust(landingSpeed);
+        if (landingSpeed > GAME_CONFIG.landingDustThreshold) {
+          spawnLandingDust(landingSpeed);
+        }
         grounded = true;
         airTime = 0;
       }
@@ -349,7 +360,7 @@ export function createScene(canvas, options = {}) {
       ) {
         grounded = false;
         airTime = 0;
-        launchGrace = 0.18;
+        launchGrace = GAME_CONFIG.launchGrace;
         carVY = Math.min(followVY * 1.45, -200 - Math.abs(carVX) * 0.3);
         carAngVel = clamp(currentSlope * 0.8, -1.1, 1.1);
       }
@@ -359,10 +370,18 @@ export function createScene(canvas, options = {}) {
     distance = Math.max(distance, carX / PX_PER_M);
 
     const targetCameraY = carY - height * 0.58;
-    cameraY = lerp(cameraY, targetCameraY, Math.min(1, dt * 5.5));
+    cameraY = lerp(
+      cameraY,
+      targetCameraY,
+      Math.min(1, dt * GAME_CONFIG.cameraFollowSpeed)
+    );
     const carOnScreen = carY - cameraY;
-    if (carOnScreen > height * 0.74) cameraY = carY - height * 0.74;
-    if (carOnScreen < height * 0.24) cameraY = carY - height * 0.24;
+    if (carOnScreen > height * GAME_CONFIG.cameraBottomRatio) {
+      cameraY = carY - height * GAME_CONFIG.cameraBottomRatio;
+    }
+    if (carOnScreen < height * GAME_CONFIG.cameraTopRatio) {
+      cameraY = carY - height * GAME_CONFIG.cameraTopRatio;
+    }
 
     suspension = Math.max(0, suspension - dt * 2.4);
 
@@ -377,7 +396,7 @@ export function createScene(canvas, options = {}) {
     const roll = Math.abs(normalizeAngle(carAngle));
     if (grounded && roll > FLIP_ANGLE) {
       flipTime += dt;
-      if (flipTime > 1) {
+      if (flipTime > GAME_CONFIG.flipDuration) {
         finish("flip");
         return;
       }
