@@ -808,7 +808,7 @@
 
 .quick-grid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0.35rem;
 }
 
@@ -1474,14 +1474,19 @@
   }
 
   .quick-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 0.1rem;
   }
 
   .quick-item {
+    grid-column: span 2;
     gap: 0.4rem;
     padding: 0.55rem 0.15rem;
     font-size: 0.66rem;
+  }
+
+  .quick-item:nth-child(4) {
+    grid-column: 2 / span 2;
   }
 
   .quick-icon {
