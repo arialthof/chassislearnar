@@ -28,6 +28,9 @@ function approachAngle(current, target, amount) {
 
 export function createScene(canvas, options = {}) {
   const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    throw new Error("Browser tidak mendukung Canvas 2D untuk menampilkan game.");
+  }
   const onEnd = typeof options.onEnd === "function" ? options.onEnd : () => {};
   const onTick = typeof options.onTick === "function" ? options.onTick : () => {};
 
@@ -65,6 +68,8 @@ export function createScene(canvas, options = {}) {
   let dust = [];
   let garageMotes = [];
   let spawnTimer = 0;
+  let reachedCheckpoints = new Set();
+  let reachedFuelPickups = new Set();
 
   const state = {
     distance: 0,
@@ -108,6 +113,8 @@ export function createScene(canvas, options = {}) {
 
     dust = [];
     spawnTimer = 0;
+    reachedCheckpoints = new Set();
+    reachedFuelPickups = new Set();
     accumulator = 0;
     lastFrame = performance.now();
     mode = "run";
@@ -369,6 +376,37 @@ export function createScene(canvas, options = {}) {
     speed = carVX / PX_PER_M;
     distance = Math.max(distance, carX / PX_PER_M);
 
+    GAME_CONFIG.checkpoints.forEach((checkpoint) => {
+      if (distance >= checkpoint && !reachedCheckpoints.has(checkpoint)) {
+        reachedCheckpoints.add(checkpoint);
+        onTick({
+          distance,
+          fuel,
+          speed,
+          bestDistance,
+          checkpoint,
+          gas: Boolean(input.state.gas),
+          brake: Boolean(input.state.brake),
+        });
+      }
+    });
+
+    GAME_CONFIG.fuelPickupMeters.forEach((pickupMeter) => {
+      if (distance >= pickupMeter && !reachedFuelPickups.has(pickupMeter)) {
+        reachedFuelPickups.add(pickupMeter);
+        fuel = Math.min(100, fuel + GAME_CONFIG.fuelPickupAmount);
+        onTick({
+          distance,
+          fuel,
+          speed,
+          bestDistance,
+          fuelPickup: pickupMeter,
+          gas: Boolean(input.state.gas),
+          brake: Boolean(input.state.brake),
+        });
+      }
+    });
+
     const targetCameraY = carY - height * 0.58;
     cameraY = lerp(
       cameraY,
@@ -472,7 +510,12 @@ export function createScene(canvas, options = {}) {
 
   function terrainScaleAt(worldX) {
     const meters = Math.max(0, worldX / PX_PER_M);
-    return 0.8 + Math.min(1, meters / 900);
+    const terrain = GAME_CONFIG.terrainDifficulty;
+    const growth = Math.min(
+      terrain.maxScale - terrain.startScale,
+      meters / terrain.growEveryMeters * (terrain.maxScale - terrain.startScale)
+    );
+    return terrain.startScale + growth;
   }
 
   function terrainAt(worldX) {
@@ -507,7 +550,9 @@ export function createScene(canvas, options = {}) {
     const carScreenX = w * (w <= 820 ? 0.4 : 0.38);
     const carScreenY = carY - cameraY;
     const groundY = groundScreenY(carX);
-    const scale = clamp(Math.min(w / 1200, h / 760), 0.65, 1.15);
+    const baseScale = Math.min(w / 1200, h / 760);
+    const portraitFactor = w < h ? 0.82 : 1;
+    const scale = clamp(baseScale * portraitFactor, 0.58, 1.15);
 
     const gas = Boolean(input.state.gas);
     const brake = Boolean(input.state.brake);
@@ -826,7 +871,8 @@ export function createScene(canvas, options = {}) {
       if (x < -80 || x > w + 80) continue;
 
       const y = groundScreenY(worldX);
-      ctx.strokeStyle = "#78350f";
+      const isCheckpoint = GAME_CONFIG.checkpoints.includes(marker * markerSpacing);
+      ctx.strokeStyle = isCheckpoint ? "#0ea5e9" : "#78350f";
       ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.moveTo(x, y);

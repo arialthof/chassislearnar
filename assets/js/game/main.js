@@ -18,6 +18,7 @@ import {
 import { createScene } from "./scene.js";
 import { createInput } from "./input.js";
 import { createRunState, RUN_STATUS } from "./run-state.js";
+import { GAME_CONFIG } from "./config.js";
 
 const PREVIEW_BEST_KEY = "cla_game_preview_best";
 const DEMO_GAME_KEY = "cla_demo_game_progress";
@@ -142,6 +143,7 @@ let input = null;
 let currentScreen = "boot";
 let lastHudUpdate = 0;
 let componentDialog = null;
+let hudEventTimer = null;
 let runState = createRunState(0);
 let activeRunIdempotencyKey = null;
 let activeRunStartedAt = null;
@@ -190,6 +192,7 @@ async function initGame(authSession) {
   runState = createRunState(bestDistance);
   window.__CLA_RUN_STATE__ = runState;
   renderLevels();
+  await loadGameAchievements(authSession);
 
   componentDialog = qs("#component-dialog");
   bindDialog();
@@ -217,6 +220,11 @@ async function initGame(authSession) {
 
   renderBest();
   showScreen("menu");
+
+  window.addEventListener("pagehide", () => {
+    input?.destroy();
+    scene?.destroy();
+  }, { once: true });
   initLucide();
 }
 
@@ -252,6 +260,60 @@ async function loadGameProgress(authSession) {
       "info"
     );
     return demoLevels;
+  }
+}
+
+async function loadGameAchievements(authSession) {
+  const container = qs("#game-menu-achievements");
+  const list = qs("#game-achievement-list");
+  if (!container || !list) return;
+
+  if (authSession.demo || !isSupabaseConfigured || !supabase) {
+    container.hidden = true;
+    return;
+  }
+
+  try {
+    const [catalogRes, unlockedRes] = await Promise.all([
+      supabase
+        .from("game_achievements")
+        .select("code, title, description, icon, reward_coins, reward_xp")
+        .order("target_distance", { ascending: true, nullsFirst: false })
+        .limit(6),
+      supabase
+        .from("game_student_achievements")
+        .select("achievement_code, unlocked_at")
+        .eq("user_id", profile.id)
+        .order("unlocked_at", { ascending: false })
+        .limit(3),
+    ]);
+
+    if (catalogRes.error) throw catalogRes.error;
+    if (unlockedRes.error) throw unlockedRes.error;
+
+    const catalog = catalogRes.data || [];
+    const unlocked = unlockedRes.data || [];
+    const unlockedCodes = new Set(unlocked.map((item) => item.achievement_code));
+
+    const entries = catalog.filter((item) => unlockedCodes.has(item.code)).slice(0, 3);
+    if (!entries.length) {
+      container.hidden = true;
+      return;
+    }
+
+    list.innerHTML = entries
+      .map(
+        (item) => `
+          <div class="game-menu-achievement">
+            <strong>${escapeHtml(item.title)}</strong>
+            <span>+${formatNumber(item.reward_coins)} koin</span>
+          </div>`
+      )
+      .join("");
+    container.hidden = false;
+  } catch (error) {
+    console.warn("[ChassisLearnAr] Gagal memuat pencapaian game:", error);
+    container.hidden = true;
   }
 }
 
@@ -511,10 +573,29 @@ function startRun() {
    -------------------------------------------------------------------------- */
 
 function handleTick(data) {
+  if (data.checkpoint) {
+    showHudEvent(`Checkpoint ${formatNumber(data.checkpoint)} m`);
+  }
+  if (data.fuelPickup) {
+    showHudEvent(`Bensin +${GAME_CONFIG.fuelPickupAmount}%`);
+  }
+
   const now = performance.now();
   if (now - lastHudUpdate < 90) return;
   lastHudUpdate = now;
   updateHud(data);
+}
+
+function showHudEvent(message) {
+  const event = qs("#hud-event");
+  if (!event) return;
+
+  event.textContent = message;
+  event.hidden = false;
+  if (hudEventTimer) window.clearTimeout(hudEventTimer);
+  hudEventTimer = window.setTimeout(() => {
+    event.hidden = true;
+  }, 1800);
 }
 
 function updateHud(data) {
@@ -588,6 +669,25 @@ async function handleRunEnd(result) {
   }
 }
 
+async function refreshGameAchievements() {
+  if (!isSupabaseConfigured || !supabase) return null;
+
+  try {
+    const { data, error } = await withTimeout(
+      supabase.rpc("refresh_game_achievements"),
+      PROGRESS_TIMEOUT_MS,
+      "Pembaruan pencapaian"
+    );
+
+    if (error) throw error;
+    await loadGameAchievements(session);
+    return Array.isArray(data) ? data[0] : data;
+  } catch (error) {
+    console.warn("[ChassisLearnAr] Pencapaian belum bisa diperbarui:", error);
+    return null;
+  }
+}
+
 async function submitRunReward({ distance, fuel, reason }) {
   if (!isSupabaseConfigured || !supabase) {
     setText("#result-coins", "0");
@@ -634,6 +734,8 @@ async function submitRunReward({ distance, fuel, reason }) {
     if (!runState.submitted()) {
       // Jika state sudah berubah oleh navigasi, submit tetap tidak mengubah UI run lain.
     }
+    await refreshGameAchievements();
+
     showToast(
       result.duplicate
         ? "Hasil lintasan ini sudah tersimpan sebelumnya."
@@ -905,6 +1007,7 @@ async function submitComponentAnswer(root, part, component, question, selectedIn
       levels[part] = Number(result.level) || levels[part] || 0;
       renderLevels();
       scene?.setLevels(levels);
+      await refreshGameAchievements();
     }
 
     if (!isCorrect) {

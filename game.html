@@ -78,11 +78,27 @@
            Menu utama
            ================================================================ -->
       <section class="game-screen game-screen--menu" id="screen-menu" hidden>
-        <div class="game-menu-panel">
-          <span class="game-eyebrow">
-            <i data-lucide="flag"></i>
-            Uji lintas medan
+        <div class="game-menu-stage" aria-hidden="true">
+          <span class="game-menu-stage__road"></span>
+          <span class="game-menu-stage__marker game-menu-stage__marker--one">01</span>
+          <span class="game-menu-stage__marker game-menu-stage__marker--two">02</span>
+          <span class="game-menu-stage__badge">
+            <i data-lucide="shield-check"></i>
+            Chassis siap
           </span>
+        </div>
+
+        <div class="game-menu-panel">
+          <div class="game-menu-kicker">
+            <span class="game-eyebrow">
+              <i data-lucide="flag"></i>
+              Uji lintas medan
+            </span>
+            <span class="game-menu-kicker__status">
+              <span aria-hidden="true"></span>
+              Siap
+            </span>
+          </div>
 
           <h1>Taklukkan lintasan,<br /><span>kuasai chassis.</span></h1>
           <p class="game-menu-panel__lead">
@@ -112,6 +128,11 @@
               <span class="game-menu-stat__label">Upgrade</span>
               <strong id="menu-upgrades">0/20</strong>
             </div>
+          </div>
+
+          <div class="game-menu-achievements" id="game-menu-achievements" hidden>
+            <span class="game-menu-achievements__title">Pencapaian terbaru</span>
+            <div class="game-menu-achievements__list" id="game-achievement-list"></div>
           </div>
 
           <div class="game-menu-actions">
@@ -310,6 +331,7 @@
           </button>
         </div>
 
+        <span class="game-hud__event" id="hud-event" aria-live="polite" hidden></span>
         <span class="game-hud__tag">
           <i data-lucide="sparkles"></i>
           Pratinjau lintasan

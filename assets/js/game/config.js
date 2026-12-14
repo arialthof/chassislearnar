@@ -32,6 +32,16 @@ export const GAME_CONFIG = Object.freeze({
 
   launchGrace: 0.18,
   landingDustThreshold: 220,
+
+  checkpoints: [100, 500, 1000, 2000, 5000],
+  fuelPickupMeters: [250, 750, 1250, 2250, 3500],
+  fuelPickupAmount: 18,
+
+  terrainDifficulty: {
+    startScale: 0.8,
+    maxScale: 1.55,
+    growEveryMeters: 900,
+  },
 });
 
 export function clampLevel(value) {
