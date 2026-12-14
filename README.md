@@ -260,6 +260,7 @@ chassislearnar/
 
 - Halaman daftar materi dan detail materi (teks, gambar, video).
 - Kuis interaktif dengan penilaian otomatis.
-- Game Chassis Garage: kuis bergaya garasi + simulasi drag & drop.
+- Game Chassis Garage: lintasan off-road tanpa henti, kuis upgrade komponen,
+  dan tantangan bensin.
 - Halaman profil, riwayat, dan leaderboard lengkap.
 - Panel guru untuk mengelola materi, kuis, kelas, dan nilai siswa.

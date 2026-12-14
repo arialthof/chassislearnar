@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta
+      name="description"
+      content="Chassis Garage — uji lintas medan ChassisLearnAr. Berkendara sejauh mungkin, jaga bensin, dan rawat komponen chassis lewat kuis."
+    />
+    <meta name="theme-color" content="#0a1a33" />
+    <title>Chassis Garage — ChassisLearnAr</title>
+
+    <link rel="icon" type="image/png" sizes="64x64" href="assets/img/favicon.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png" />
+    <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png" />
+
+    <link rel="preconnect" href="https://cdvwqqfajsvnghljvequ.supabase.co" crossorigin />
+    <link rel="stylesheet" href="assets/css/fonts.css" />
+    <link rel="stylesheet" href="assets/css/base.css" />
+    <link rel="stylesheet" href="assets/css/components.css" />
+    <link rel="stylesheet" href="assets/css/game.css" />
+
+    <script src="assets/vendor/lucide.min.js" defer></script>
+  </head>
+
+  <body class="game-page">
+    <div class="game-app" id="game-app" data-screen="boot">
+      <canvas id="game-canvas" class="game-canvas" aria-hidden="true"></canvas>
+      <div class="game-vignette" aria-hidden="true"></div>
+
+      <!-- ================================================================
+           Top bar
+           ================================================================ -->
+      <header class="game-topbar">
+        <a class="game-topbar__back" href="dashboard.html" aria-label="Kembali ke dashboard">
+          <i data-lucide="arrow-left"></i>
+          <span>Dashboard</span>
+        </a>
+
+        <div class="game-brand">
+          <span class="game-brand__mark">
+            <img src="assets/img/logo-mark.png" alt="" />
+          </span>
+          <span class="game-brand__text">
+            <strong>Chassis Garage</strong>
+            <small>Uji Lintas Medan</small>
+          </span>
+        </div>
+
+        <div class="game-topbar__stats">
+          <span class="game-preview-badge">
+            <i data-lucide="sparkles"></i>
+            Pratinjau
+          </span>
+          <span class="game-coin-chip" title="Koin kamu">
+            <i data-lucide="coins"></i>
+            <strong id="game-coins">0</strong>
+          </span>
+          <span class="badge badge--demo" id="game-demo-badge" hidden>
+            <i data-lucide="flask-conical"></i>
+            Demo
+          </span>
+        </div>
+      </header>
+
+      <!-- ================================================================
+           Boot / loading
+           ================================================================ -->
+      <section class="game-screen game-screen--boot" id="screen-boot" aria-live="polite">
+        <div class="game-boot">
+          <span class="game-boot__spinner" aria-hidden="true"></span>
+          <strong>Menyiapkan garasi</strong>
+          <span>Memuat sesi dan komponen chassis...</span>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           Menu utama
+           ================================================================ -->
+      <section class="game-screen game-screen--menu" id="screen-menu" hidden>
+        <div class="game-menu-panel">
+          <span class="game-eyebrow">
+            <i data-lucide="flag"></i>
+            Uji lintas medan
+          </span>
+
+          <h1>Taklukkan lintasan,<br /><span>kuasai chassis.</span></h1>
+          <p class="game-menu-panel__lead">
+            Berkendara sejauh mungkin, jaga bensin, dan rawat komponen chassis
+            lewat kuis. Siap, <strong id="menu-name">Siswa</strong>?
+          </p>
+
+          <div class="game-menu-stats">
+            <div class="game-menu-stat">
+              <span class="game-menu-stat__icon game-menu-stat__icon--blue">
+                <i data-lucide="map-pin"></i>
+              </span>
+              <span class="game-menu-stat__label">Rekor</span>
+              <strong id="menu-best">0 m</strong>
+            </div>
+            <div class="game-menu-stat">
+              <span class="game-menu-stat__icon game-menu-stat__icon--amber">
+                <i data-lucide="coins"></i>
+              </span>
+              <span class="game-menu-stat__label">Koin</span>
+              <strong id="menu-coins">0</strong>
+            </div>
+            <div class="game-menu-stat">
+              <span class="game-menu-stat__icon game-menu-stat__icon--violet">
+                <i data-lucide="wrench"></i>
+              </span>
+              <span class="game-menu-stat__label">Upgrade</span>
+              <strong id="menu-upgrades">0/20</strong>
+            </div>
+          </div>
+
+          <div class="game-menu-actions">
+            <button type="button" class="btn btn-primary btn-lg game-start" id="game-start">
+              <i data-lucide="play"></i>
+              <span>Mulai Uji</span>
+              <span class="game-start__cost">
+                <i data-lucide="coins"></i>
+                <span id="menu-entry-fee">50</span>
+              </span>
+            </button>
+            <button type="button" class="btn btn-white btn-lg" id="game-open-garage">
+              <i data-lucide="wrench"></i>
+              Garasi
+            </button>
+          </div>
+
+          <p class="game-menu-panel__note">
+            <i data-lucide="info"></i>
+            Mode pratinjau: lintasan dan garasi sudah bisa dijelajahi. Biaya koin,
+            koin lintasan, dan fisika penuh aktif pada pembaruan berikutnya.
+          </p>
+        </div>
+
+        <div class="game-control-hint" aria-hidden="true">
+          <span><kbd>→</kbd><kbd>D</kbd> Gas</span>
+          <span><kbd>←</kbd><kbd>A</kbd> Rem</span>
+          <span><kbd>Esc</kbd> Jeda</span>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           Garasi
+           ================================================================ -->
+      <section class="game-screen game-screen--garage" id="screen-garage" hidden>
+        <div class="game-panel game-garage">
+          <header class="game-panel__head">
+            <button
+              type="button"
+              class="icon-btn game-back"
+              id="garage-back"
+              aria-label="Kembali ke menu"
+            >
+              <i data-lucide="arrow-left"></i>
+            </button>
+            <div class="game-panel__title">
+              <span class="game-eyebrow">Ruang kerja</span>
+              <h2>Garasi</h2>
+            </div>
+            <div class="game-garage__summary">
+              <span>Total upgrade</span>
+              <strong id="garage-total">0/20</strong>
+            </div>
+          </header>
+
+          <p class="game-panel__lead">
+            Setiap upgrade wajib dijawab satu soal dan <strong>tidak memakai
+            koin</strong>. Jawaban benar menaikkan level komponen.
+          </p>
+
+          <div class="garage-grid" id="garage-grid">
+            <article class="garage-card" data-part="suspensi">
+              <div class="garage-card__top">
+                <span class="garage-icon garage-icon--teal">
+                  <i data-lucide="waves"></i>
+                </span>
+                <span class="garage-level">Lv <strong data-level>0</strong>/5</span>
+              </div>
+              <h3>Suspensi</h3>
+              <p>Redam guncangan dan jaga kendaraan tetap stabil di gundukan.</p>
+              <div class="garage-pips" data-pips aria-label="Level suspensi 0 dari 5"></div>
+              <div class="garage-card__foot">
+                <span><i data-lucide="fuel"></i> +1% BBM/level</span>
+                <button type="button" class="btn btn-soft btn-sm" data-upgrade="suspensi">
+                  Coba kuis
+                </button>
+              </div>
+            </article>
+
+            <article class="garage-card" data-part="rem">
+              <div class="garage-card__top">
+                <span class="garage-icon garage-icon--rose">
+                  <i data-lucide="disc-3"></i>
+                </span>
+                <span class="garage-level">Lv <strong data-level>0</strong>/5</span>
+              </div>
+              <h3>Rem</h3>
+              <p>Perkuat pengereman dan pertahankan kontrol saat menuruni lintasan.</p>
+              <div class="garage-pips" data-pips aria-label="Level rem 0 dari 5"></div>
+              <div class="garage-card__foot">
+                <span><i data-lucide="fuel"></i> +1% BBM/level</span>
+                <button type="button" class="btn btn-soft btn-sm" data-upgrade="rem">
+                  Coba kuis
+                </button>
+              </div>
+            </article>
+
+            <article class="garage-card" data-part="kemudi">
+              <div class="garage-card__top">
+                <span class="garage-icon garage-icon--blue">
+                  <i data-lucide="steering-wheel"></i>
+                </span>
+                <span class="garage-level">Lv <strong data-level>0</strong>/5</span>
+              </div>
+              <h3>Kemudi</h3>
+              <p>Kontrol rotasi udara dan buat pendaratan lebih terkendali.</p>
+              <div class="garage-pips" data-pips aria-label="Level kemudi 0 dari 5"></div>
+              <div class="garage-card__foot">
+                <span><i data-lucide="fuel"></i> +1% BBM/level</span>
+                <button type="button" class="btn btn-soft btn-sm" data-upgrade="kemudi">
+                  Coba kuis
+                </button>
+              </div>
+            </article>
+
+            <article class="garage-card" data-part="roda">
+              <div class="garage-card__top">
+                <span class="garage-icon garage-icon--amber">
+                  <i data-lucide="circle-dot"></i>
+                </span>
+                <span class="garage-level">Lv <strong data-level>0</strong>/5</span>
+              </div>
+              <h3>Roda</h3>
+              <p>Tingkatkan cengkeraman, kurangi selip, dan hemat bahan bakar.</p>
+              <div class="garage-pips" data-pips aria-label="Level roda 0 dari 5"></div>
+              <div class="garage-card__foot">
+                <span><i data-lucide="fuel"></i> +1% BBM/level</span>
+                <button type="button" class="btn btn-soft btn-sm" data-upgrade="roda">
+                  Coba kuis
+                </button>
+              </div>
+            </article>
+          </div>
+
+          <p class="game-garage__note">
+            <i data-lucide="circle-help"></i>
+            Kuis pada mode pratinjau ini hanya contoh. Penyimpanan level dan
+            pembahasan lengkap segera hadir.
+          </p>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           HUD bermain
+           ================================================================ -->
+      <div class="game-hud" id="game-hud" hidden>
+        <div class="game-hud__bar">
+          <div class="hud-stat">
+            <span>Jarak</span>
+            <strong id="hud-distance">0 m</strong>
+          </div>
+
+          <div class="hud-fuel">
+            <div class="hud-fuel__head">
+              <span><i data-lucide="fuel"></i> Bensin</span>
+              <strong id="hud-fuel-value">100%</strong>
+            </div>
+            <div class="hud-fuel__track" role="progressbar" aria-label="Bensin" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+              <span class="hud-fuel__fill" id="hud-fuel-fill"></span>
+            </div>
+          </div>
+
+          <div class="hud-stat hud-stat--right">
+            <span>Rekor</span>
+            <strong id="hud-best">0 m</strong>
+          </div>
+
+          <button
+            type="button"
+            class="hud-pause"
+            id="game-pause"
+            aria-label="Jeda permainan"
+          >
+            <i data-lucide="pause"></i>
+          </button>
+        </div>
+
+        <div class="game-pedals">
+          <button
+            type="button"
+            class="pedal pedal--brake"
+            id="pedal-brake"
+            aria-label="Rem"
+          >
+            <i data-lucide="arrow-left"></i>
+            <span>Rem</span>
+          </button>
+          <button
+            type="button"
+            class="pedal pedal--gas"
+            id="pedal-gas"
+            aria-label="Gas"
+          >
+            <i data-lucide="arrow-right"></i>
+            <span>Gas</span>
+          </button>
+        </div>
+
+        <span class="game-hud__tag">
+          <i data-lucide="sparkles"></i>
+          Pratinjau lintasan
+        </span>
+      </div>
+
+      <!-- ================================================================
+           Pause
+           ================================================================ -->
+      <section class="game-overlay" id="screen-pause" hidden>
+        <div class="game-dialog">
+          <span class="game-dialog__icon">
+            <i data-lucide="pause"></i>
+          </span>
+          <span class="game-eyebrow">Istirahat sebentar</span>
+          <h2>Uji dijeda</h2>
+          <p>Kendaraan berhenti. Lanjutkan saat sudah siap atau akhiri uji ini.</p>
+          <div class="game-dialog__actions">
+            <button type="button" class="btn btn-primary btn-block" id="pause-resume">
+              <i data-lucide="play"></i>
+              Lanjutkan
+            </button>
+            <button type="button" class="btn btn-outline btn-block" id="pause-end">
+              Akhiri uji
+            </button>
+            <button type="button" class="btn btn-ghost btn-block" id="pause-menu">
+              Kembali ke menu
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           Hasil
+           ================================================================ -->
+      <section class="game-overlay" id="screen-result" hidden>
+        <div class="game-dialog game-dialog--result">
+          <span class="game-dialog__icon game-dialog__icon--amber" id="result-icon">
+            <i data-lucide="flag"></i>
+          </span>
+          <span class="game-eyebrow">Hasil uji</span>
+          <h2 id="result-title">Lintasan selesai</h2>
+          <p id="result-subtitle">Kendaraan berhenti. Catat jarakmu dan coba lagi.</p>
+
+          <div class="result-grid">
+            <div class="result-stat">
+              <span>Jarak</span>
+              <strong id="result-distance">0 m</strong>
+            </div>
+            <div class="result-stat">
+              <span>Rekor</span>
+              <strong id="result-best">0 m</strong>
+            </div>
+            <div class="result-stat">
+              <span>Koin</span>
+              <strong id="result-coins">0</strong>
+            </div>
+          </div>
+
+          <p class="result-note">
+            <i data-lucide="info"></i>
+            Biaya masuk dan koin lintasan belum dipotong pada mode pratinjau ini.
+          </p>
+
+          <div class="game-dialog__actions">
+            <button type="button" class="btn btn-primary btn-block" id="result-retry">
+              <i data-lucide="rotate-ccw"></i>
+              Uji lagi
+            </button>
+            <button type="button" class="btn btn-outline btn-block" id="result-garage">
+              <i data-lucide="wrench"></i>
+              Buka garasi
+            </button>
+            <button type="button" class="btn btn-ghost btn-block" id="result-menu">
+              Menu utama
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           Error
+           ================================================================ -->
+      <section class="game-screen game-screen--error" id="screen-error" hidden>
+        <div class="game-error">
+          <span class="game-error__icon"><i data-lucide="circle-alert"></i></span>
+          <h2>Game belum bisa dimuat</h2>
+          <p id="game-error-message">
+            Periksa koneksi internet, lalu muat ulang halaman.
+          </p>
+          <div class="game-error__actions">
+            <button type="button" class="btn btn-primary" id="game-error-retry">
+              Muat ulang
+            </button>
+            <a class="btn btn-outline" href="dashboard.html">Kembali ke dashboard</a>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ================================================================
+         Dialog komponen + contoh kuis
+         ================================================================ -->
+    <dialog class="game-modal" id="component-dialog">
+      <div class="game-modal__card" id="component-dialog-content"></div>
+    </dialog>
+
+    <script type="module" src="assets/js/game/main.js"></script>
+  </body>
+</html>
