@@ -143,6 +143,8 @@ let currentScreen = "boot";
 let lastHudUpdate = 0;
 let componentDialog = null;
 let runState = createRunState(0);
+let activeRunIdempotencyKey = null;
+let activeRunStartedAt = null;
 window.__CLA_RUN_STATE__ = runState;
 
 window.__CLA_GAME_BOOTED__ = true;
@@ -491,6 +493,11 @@ function startRun() {
   }
   runState.setBest(bestDistance);
   if (!runState.start()) return;
+  activeRunStartedAt = new Date().toISOString();
+  activeRunIdempotencyKey =
+    typeof crypto?.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   input?.reset();
   scene.setBest(bestDistance);
   scene.startRun({ best: bestDistance });
@@ -530,7 +537,7 @@ function updateHud(data) {
   if (progress) progress.setAttribute("aria-valuenow", String(fuel));
 }
 
-function handleRunEnd(result) {
+async function handleRunEnd(result) {
   const distance = Math.max(0, Math.floor(result.distance || 0));
   const fuel = Math.max(0, Math.min(100, Math.floor(result.fuel ?? 0)));
   runState.end(result.reason || "manual", distance, fuel);
@@ -564,7 +571,7 @@ function handleRunEnd(result) {
   );
   setText("#result-distance", `${formatNumber(distance)} m`);
   setText("#result-best", `${formatNumber(bestDistance)} m`);
-  setText("#result-coins", "0");
+  setText("#result-coins", "Memproses...");
   runState.setReward(0, 0);
 
   const icon = qs("#result-icon");
@@ -573,15 +580,91 @@ function handleRunEnd(result) {
   }
 
   showScreen("result");
+
+  if (!session?.demo) {
+    await submitRunReward({ distance, fuel, reason });
+  } else {
+    setText("#result-coins", "0");
+  }
+}
+
+async function submitRunReward({ distance, fuel, reason }) {
+  if (!isSupabaseConfigured || !supabase) {
+    setText("#result-coins", "0");
+    return;
+  }
+
+  const startedAt = activeRunStartedAt;
+  const durationSeconds = startedAt
+    ? Math.max(0, Math.floor((Date.now() - new Date(startedAt).getTime()) / 1000))
+    : 0;
+
+  try {
+    const { data, error } = await withTimeout(
+      supabase.rpc("submit_game_run", {
+        p_distance: distance,
+        p_fuel_remaining: fuel,
+        p_finish_reason: reason,
+        p_duration_seconds: durationSeconds,
+        p_started_at: startedAt,
+        p_idempotency_key: activeRunIdempotencyKey,
+      }),
+      PROGRESS_TIMEOUT_MS,
+      "Penyimpanan hasil lintasan"
+    );
+
+    if (error) throw error;
+
+    const result = Array.isArray(data) ? data[0] : data;
+    if (!result) throw new Error("Respons hasil lintasan tidak diterima.");
+
+    const coins = Number(result.coins_earned) || 0;
+    const xp = Number(result.xp_earned) || 0;
+    runState.setReward(coins, xp);
+    setText("#result-coins", formatNumber(coins));
+
+    profile = {
+      ...profile,
+      koin: Number(profile.koin || 0) + (result.duplicate ? 0 : coins),
+      xp: Number(profile.xp || 0) + (result.duplicate ? 0 : xp),
+    };
+    setText("#game-coins", formatNumber(profile.koin));
+    setText("#menu-coins", formatNumber(profile.koin));
+
+    if (!runState.submitted()) {
+      // Jika state sudah berubah oleh navigasi, submit tetap tidak mengubah UI run lain.
+    }
+    showToast(
+      result.duplicate
+        ? "Hasil lintasan ini sudah tersimpan sebelumnya."
+        : `Lintasan tersimpan: +${formatNumber(coins)} koin dan +${formatNumber(xp)} XP.`,
+      "success",
+      5000
+    );
+  } catch (error) {
+    console.error("[ChassisLearnAr] Gagal menyimpan hasil lintasan:", error);
+    runState.failed();
+    setText("#result-coins", "Belum tersimpan");
+    showToast(
+      "Hasil lintasan belum berhasil disimpan. Coba muat ulang atau cek koneksi.",
+      "error",
+      6000
+    );
+  }
 }
 
 function bindResult() {
-  qs("#result-retry")?.addEventListener("click", startRun);
+  qs("#result-retry")?.addEventListener("click", () => {
+    runState.reset();
+    startRun();
+  });
   qs("#result-garage")?.addEventListener("click", () => {
     renderLevels();
     showScreen("garage");
   });
   qs("#result-menu")?.addEventListener("click", () => {
+    activeRunIdempotencyKey = null;
+    activeRunStartedAt = null;
     runState.reset();
     showScreen("menu");
   });
