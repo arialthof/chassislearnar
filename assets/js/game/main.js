@@ -119,6 +119,13 @@ const COMPONENTS = {
   },
 };
 
+const QUIZ_IDS = {
+  suspensi: "10000000-0000-0000-0000-000000000001",
+  rem: "10000000-0000-0000-0000-000000000002",
+  kemudi: "10000000-0000-0000-0000-000000000003",
+  roda: "10000000-0000-0000-0000-000000000004",
+};
+
 const PART_KEYS = {
   suspensi: "upgrade_suspensi",
   rem: "upgrade_rem",
@@ -242,6 +249,65 @@ async function loadGameProgress(authSession) {
   }
 }
 
+async function loadComponentQuestion(part) {
+  if (session?.demo || !isSupabaseConfigured || !supabase) {
+    return {
+      quizId: QUIZ_IDS[part],
+      questionId: null,
+      text: COMPONENTS[part].question.text,
+      options: COMPONENTS[part].question.options,
+      explanation: COMPONENTS[part].question.explanation,
+      correctIndex: COMPONENTS[part].question.correct,
+      demo: true,
+    };
+  }
+
+  try {
+    const quizId = QUIZ_IDS[part];
+    const { data, error } = await withTimeout(
+      supabase
+        .from("soal_siswa")
+        .select("id, kuis_id, pertanyaan, opsi, pembahasan, poin, urutan")
+        .eq("kuis_id", quizId)
+        .order("urutan", { ascending: true })
+        .limit(1)
+        .maybeSingle(),
+      PROGRESS_TIMEOUT_MS,
+      "Pemuatan kuis upgrade"
+    );
+
+    if (error) throw error;
+    if (!data) throw new Error("Soal upgrade belum tersedia.");
+
+    const options = Array.isArray(data.opsi)
+      ? data.opsi
+      : typeof data.opsi === "string"
+        ? JSON.parse(data.opsi)
+        : [];
+
+    return {
+      quizId,
+      questionId: data.id,
+      text: data.pertanyaan,
+      options,
+      explanation: data.pembahasan || "Jawaban telah divalidasi.",
+      demo: false,
+    };
+  } catch (error) {
+    console.warn("[ChassisLearnAr] Gagal memuat soal komponen:", error);
+    showToast("Soal upgrade belum bisa dimuat. Menggunakan contoh kuis sementara.", "info");
+    return {
+      quizId: QUIZ_IDS[part],
+      questionId: null,
+      text: COMPONENTS[part].question.text,
+      options: COMPONENTS[part].question.options,
+      explanation: COMPONENTS[part].question.explanation,
+      correctIndex: COMPONENTS[part].question.correct,
+      demo: true,
+    };
+  }
+}
+
 function normalizeLevels(row = {}) {
   return {
     suspensi: clampLevel(row.upgrade_suspensi),
@@ -253,6 +319,14 @@ function normalizeLevels(row = {}) {
 
 function clampLevel(value) {
   return Math.min(5, Math.max(0, Math.floor(Number(value) || 0)));
+}
+
+function saveDemoLevels() {
+  try {
+    localStorage.setItem(DEMO_GAME_KEY, JSON.stringify(levels));
+  } catch (error) {
+    console.warn("[ChassisLearnAr] Gagal menyimpan progres demo:", error);
+  }
 }
 
 function readDemoLevels() {
@@ -570,7 +644,7 @@ function bindDialog() {
   });
 }
 
-function openComponentDialog(part) {
+async function openComponentDialog(part) {
   const component = COMPONENTS[part];
   if (!component || !componentDialog) return;
 
@@ -616,28 +690,14 @@ function openComponentDialog(part) {
       <li><i data-lucide="fuel"></i><span>+1% efisiensi BBM untuk setiap level.</span></li>
     </ul>
 
-    <div class="quiz-preview">
+    <div class="quiz-preview" data-component-quiz>
       <div class="quiz-preview__head">
-        <span>Contoh kuis upgrade</span>
+        <span>Kuis upgrade komponen</span>
         <small>Tanpa biaya koin</small>
       </div>
-      <p class="quiz-question">${escapeHtml(component.question.text)}</p>
-      <div class="quiz-options" data-quiz-options>
-        ${component.question.options
-          .map(
-            (option, index) =>
-              `<button type="button" class="quiz-option" data-option="${index}">
-                <span class="quiz-option__key">${String.fromCharCode(65 + index)}</span>
-                <span>${escapeHtml(option)}</span>
-              </button>`
-          )
-          .join("")}
-      </div>
+      <p class="quiz-question">Memuat soal...</p>
+      <div class="quiz-options" data-quiz-options></div>
       <div data-quiz-feedback></div>
-      <p class="quiz-preview__note">
-        Mode pratinjau: jawaban benar belum mengubah level. Penyimpanan upgrade
-        segera hadir.
-      </p>
     </div>
   `;
 
@@ -645,14 +705,148 @@ function openComponentDialog(part) {
     componentDialog.close();
   });
 
-  content.querySelectorAll("[data-option]").forEach((button) => {
+  componentDialog.showModal();
+
+  const question = await loadComponentQuestion(part);
+  renderComponentQuestion(content, part, component, question);
+  initLucide();
+  initLucide();
+}
+
+function renderComponentQuestion(root, part, component, question) {
+  const quiz = root.querySelector("[data-component-quiz]");
+  if (!quiz) return;
+
+  const questionElement = quiz.querySelector(".quiz-question");
+  const optionsElement = quiz.querySelector("[data-quiz-options]");
+  const feedback = quiz.querySelector("[data-quiz-feedback]");
+  if (!questionElement || !optionsElement || !feedback) return;
+
+  questionElement.textContent = question.text;
+  optionsElement.innerHTML = question.options
+    .map(
+      (option, index) => `
+        <button type="button" class="quiz-option" data-option="${index}">
+          <span class="quiz-option__key">${String.fromCharCode(65 + index)}</span>
+          <span>${escapeHtml(String(option))}</span>
+        </button>`
+    )
+    .join("");
+
+  optionsElement.querySelectorAll("[data-option]").forEach((button) => {
     button.addEventListener("click", () => {
-      answerPreviewQuiz(content, component, Number(button.dataset.option));
+      submitComponentAnswer(root, part, component, question, Number(button.dataset.option));
     });
   });
+}
 
-  componentDialog.showModal();
-  initLucide();
+async function submitComponentAnswer(root, part, component, question, selectedIndex) {
+  const options = Array.from(root.querySelectorAll("[data-option]"));
+  const feedback = root.querySelector("[data-quiz-feedback]");
+  if (!feedback) return;
+
+  options.forEach((option) => {
+    option.disabled = true;
+  });
+
+  if (question.demo) {
+    const isCorrect = selectedIndex === question.correctIndex;
+    answerPreviewQuiz(root, component, selectedIndex);
+
+    if (isCorrect && levels[part] < 5) {
+      levels[part] += 1;
+      saveDemoLevels();
+      renderLevels();
+      scene?.setLevels(levels);
+
+      const levelText = root.querySelector(".component-level strong");
+      if (levelText) levelText.textContent = `${levels[part]}/5`;
+
+      const feedback = root.querySelector("[data-quiz-feedback]");
+      if (feedback) {
+        const current = feedback.querySelector(".quiz-feedback");
+        if (current) {
+          current.textContent = `Jawaban benar. Level ${component.name} berhasil naik menjadi ${levels[part]}/5 pada mode demo. ${question.explanation}`;
+        }
+      }
+    }
+    return;
+  }
+
+  if (!question.questionId) {
+    feedback.innerHTML = `
+      <div class="quiz-feedback is-wrong">
+        Soal upgrade tidak tersedia. Pilih komponen lain atau coba muat kembali.
+      </div>`;
+    return;
+  }
+
+  const selectedAnswer = String(question.options[selectedIndex] ?? "");
+  feedback.innerHTML = `<div class="quiz-feedback">Memvalidasi jawaban...</div>`;
+
+  try {
+    const { data, error } = await withTimeout(
+      supabase.rpc("submit_component_quiz", {
+        p_component: part,
+        p_quiz_id: question.quizId,
+        p_question_id: question.questionId,
+        p_answer: selectedAnswer,
+      }),
+      PROGRESS_TIMEOUT_MS,
+      "Penyimpanan upgrade"
+    );
+
+    if (error) throw error;
+
+    const result = Array.isArray(data) ? data[0] : data;
+    if (!result) throw new Error("Respons upgrade tidak diterima.");
+
+    const isCorrect = Boolean(result.answer_correct);
+    options.forEach((option, index) => {
+      if (index === selectedIndex && isCorrect) option.classList.add("is-correct");
+      if (index === selectedIndex && !isCorrect) option.classList.add("is-wrong");
+    });
+
+    feedback.innerHTML = `
+      <div class="quiz-feedback ${isCorrect ? "is-correct" : "is-wrong"}">
+        ${isCorrect
+          ? `Jawaban benar. Level ${escapeHtml(component.name)} meningkat menjadi ${Number(result.level) || 0}/5.`
+          : `Belum tepat. ${escapeHtml(question.explanation)}`}
+      </div>`;
+
+    if (isCorrect && result.upgraded) {
+      levels[part] = Number(result.level) || levels[part] || 0;
+      renderLevels();
+      scene?.setLevels(levels);
+    }
+
+    if (!isCorrect) {
+      const retry = document.createElement("button");
+      retry.type = "button";
+      retry.className = "btn btn-soft btn-sm";
+      retry.style.marginTop = "0.5rem";
+      retry.textContent = "Coba lagi";
+      retry.addEventListener("click", () => {
+        options.forEach((option) => {
+          option.disabled = false;
+          option.classList.remove("is-correct", "is-wrong");
+        });
+        feedback.innerHTML = "";
+      });
+      feedback.append(retry);
+    }
+  } catch (error) {
+    console.error("[ChassisLearnAr] Gagal menyimpan upgrade:", error);
+    feedback.innerHTML = `
+      <div class="quiz-feedback is-wrong">
+        Upgrade belum bisa disimpan. Periksa koneksi lalu coba lagi.
+      </div>`;
+
+    options.forEach((option) => {
+      option.disabled = false;
+      option.classList.remove("is-correct", "is-wrong");
+    });
+  }
 }
 
 function answerPreviewQuiz(root, component, selectedIndex) {

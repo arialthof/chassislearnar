@@ -18,6 +18,8 @@
 - [ ] Keyboard dan layar sentuh berfungsi.
 - [ ] Jeda, resume, dan akhiri uji berfungsi.
 - [x] Lifecycle run state eksistensial tersedia dalam run-state.js.
+- [x] Garasi memiliki loader soal Supabase dan fallback demo.
+- [x] Jawaban upgrade dikirim ke RPC submit_component_quiz.
 - [x] Parameter fisika dan kamera terpusat dalam game/config.js.
 - [x] Input keyboard dan pointer memiliki state terpisah.
 - [ ] Hasil lintasan ditampilkan.
