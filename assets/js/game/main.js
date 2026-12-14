@@ -182,6 +182,7 @@ async function initGame(authSession) {
     onEnd: handleRunEnd,
     onTick: handleTick,
   });
+  scene.setLevels(levels);
   scene.setBest(bestDistance);
   scene.showGarage();
 
@@ -444,15 +445,25 @@ function handleRunEnd(result) {
   const isRecord = distance > previousBest;
   const reason = result.reason;
 
-  setText(
-    "#result-title",
-    reason === "fuel" ? "Bensin habis" : "Uji selesai"
-  );
+  const titles = {
+    fuel: "Bensin habis",
+    flip: "Kendaraan terbalik",
+    manual: "Uji selesai",
+  };
+  const icons = {
+    fuel: "fuel",
+    flip: "rotate-ccw",
+    manual: "flag",
+  };
+
+  setText("#result-title", titles[reason] || titles.manual);
   setText(
     "#result-subtitle",
     isRecord
       ? "Rekor baru! Jarakmu lebih jauh dari sebelumnya."
-      : "Catat jarakmu, lalu coba lagi untuk menembus rekor."
+      : reason === "flip"
+        ? "Kendaraan berhenti dalam posisi terbalik. Jaga pendaratan di lintasan berikutnya."
+        : "Catat jarakmu, lalu coba lagi untuk menembus rekor."
   );
   setText("#result-distance", `${formatNumber(distance)} m`);
   setText("#result-best", `${formatNumber(bestDistance)} m`);
@@ -460,7 +471,7 @@ function handleRunEnd(result) {
 
   const icon = qs("#result-icon");
   if (icon) {
-    icon.innerHTML = `<i data-lucide="${reason === "fuel" ? "fuel" : "flag"}"></i>`;
+    icon.innerHTML = `<i data-lucide="${icons[reason] || icons.manual}"></i>`;
   }
 
   showScreen("result");

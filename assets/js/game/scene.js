@@ -7,10 +7,25 @@
 const PX_PER_M = 22;
 const STEP = 1 / 60;
 const MAX_SPEED = 26;
-const TERRAIN_BASE = 0.64;
+const MAX_REVERSE = 6;
+const GRAVITY = 1000;
+const ENGINE_ACCEL = 780;
+const BRAKE_ACCEL = 1050;
+const REVERSE_ACCEL = 320;
+const ROLL_RESIST = 45;
+const AIR_TORQUE = 3.4;
+const MAX_AIR_SPIN = 3.6;
+const WHEEL_BASE_HALF = 82;
+const WHEEL_RADIUS = 35;
+const FLIP_ANGLE = 1.25;
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const lerp = (from, to, amount) => from + (to - from) * amount;
+const normalizeAngle = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
+
+function approachAngle(current, target, amount) {
+  return current + normalizeAngle(target - current) * amount;
+}
 
 export function createScene(canvas, options = {}) {
   const ctx = canvas.getContext("2d");
@@ -36,6 +51,18 @@ export function createScene(canvas, options = {}) {
   let wheelAngle = 0;
   let bestDistance = 0;
   let cameraY = 0;
+  let carX = 0;
+  let carY = 0;
+  let carVX = 0;
+  let carVY = 0;
+  let carAngle = 0;
+  let carAngVel = 0;
+  let grounded = true;
+  let airTime = 0;
+  let flipTime = 0;
+  let suspension = 0;
+  let launchGrace = 0;
+  let upgradeLevels = { suspensi: 0, rem: 0, kemudi: 0, roda: 0 };
   let dust = [];
   let garageMotes = [];
   let spawnTimer = 0;
@@ -66,7 +93,20 @@ export function createScene(canvas, options = {}) {
     speed = 0;
     fuel = 100;
     wheelAngle = 0;
-    cameraY = 0;
+
+    carX = 0;
+    carAngle = surfaceSlope(0);
+    carY = surfaceY(0) - WHEEL_RADIUS;
+    carVX = 0;
+    carVY = 0;
+    carAngVel = 0;
+    grounded = true;
+    airTime = 0;
+    flipTime = 0;
+    suspension = 0;
+    launchGrace = 0;
+    cameraY = carY - height * 0.58;
+
     dust = [];
     spawnTimer = 0;
     accumulator = 0;
@@ -78,6 +118,15 @@ export function createScene(canvas, options = {}) {
     time = 0;
     syncState();
     emitTick();
+  }
+
+  function setLevels(levels = {}) {
+    upgradeLevels = {
+      suspensi: clamp(Number(levels.suspensi) || 0, 0, 5),
+      rem: clamp(Number(levels.rem) || 0, 0, 5),
+      kemudi: clamp(Number(levels.kemudi) || 0, 0, 5),
+      roda: clamp(Number(levels.roda) || 0, 0, 5),
+    };
   }
 
   function pause() {
@@ -163,39 +212,188 @@ export function createScene(canvas, options = {}) {
 
   function update(dt) {
     if (mode === "run" && running) {
-      const gas = Boolean(input.state.gas);
-      const brake = Boolean(input.state.brake);
-
-      if (gas) {
-        speed += 13 * dt;
-      } else {
-        speed -= (brake ? 24 : 3.2) * dt;
-      }
-
-      speed = clamp(speed, 0, MAX_SPEED);
-
-      const fuelBurn = 0.2 + (gas ? 0.9 : 0) + (speed / MAX_SPEED) * 0.22;
-      fuel = Math.max(0, fuel - fuelBurn * dt);
-      distance += speed * dt;
-      wheelAngle = (distance * PX_PER_M) / 34;
-
-      const amp = terrainScale();
-      const carWorldX = distance * PX_PER_M;
-      const targetCameraY = terrainAt(carWorldX) * amp * 0.55;
-      cameraY = lerp(cameraY, targetCameraY, Math.min(1, dt * 4));
-
-      updateDust(dt, gas, brake);
-
-      if (fuel <= 0) {
-        finish("fuel");
-        return;
-      }
-
-      syncState();
-      emitTick();
+      updateRun(dt);
     } else {
       updateGarageDust(dt);
     }
+  }
+
+  function updateRun(dt) {
+    launchGrace = Math.max(0, launchGrace - dt);
+    const gas = Boolean(input.state.gas);
+    const brake = Boolean(input.state.brake);
+    const totalLevels = Object.values(upgradeLevels).reduce(
+      (sum, level) => sum + level,
+      0
+    );
+    const efficiency = 1 / (1 + Math.min(20, totalLevels) * 0.01);
+    const grip = 1 + upgradeLevels.roda * 0.1;
+    const brakeForce = 1 + upgradeLevels.rem * 0.14;
+    const airControl = 1 + upgradeLevels.kemudi * 0.16;
+    const damping = 1 + upgradeLevels.suspensi * 0.18;
+    const maxPxSpeed = MAX_SPEED * PX_PER_M;
+    const prevX = carX;
+    const wasGrounded = grounded;
+
+    if (grounded) {
+      const roll = Math.abs(normalizeAngle(carAngle));
+      if (roll < FLIP_ANGLE) {
+        carAngle = approachAngle(
+          carAngle,
+          surfaceSlope(carX),
+          Math.min(1, dt * 14)
+        );
+      }
+
+      if (gas) {
+        // Tenaga mesin menyusut mendekati kecepatan maksimum.
+        const headroom = Math.max(0, 1 - carVX / maxPxSpeed);
+        carVX += ENGINE_ACCEL * grip * headroom * dt;
+      }
+
+      if (brake) {
+        if (carVX > 4) carVX -= BRAKE_ACCEL * brakeForce * dt;
+        else carVX -= REVERSE_ACCEL * dt;
+      } else if (!gas) {
+        const roll = ROLL_RESIST * dt;
+        carVX =
+          Math.abs(carVX) <= roll ? 0 : carVX - Math.sign(carVX) * roll;
+      }
+
+      // Komponen gravitasi sepanjang kemiringan lintasan.
+      carVX += GRAVITY * Math.sin(carAngle) * 0.9 * dt;
+      carVX *= Math.max(0, 1 - 0.08 * dt);
+      carVX = clamp(carVX, -MAX_REVERSE * PX_PER_M, maxPxSpeed);
+    } else {
+      // Di udara gas/rem memutar chassis, bukan menambah kecepatan maju.
+      if (gas) carAngVel -= AIR_TORQUE * airControl * dt;
+      if (brake) carAngVel += AIR_TORQUE * airControl * dt;
+      carAngVel *= Math.max(0, 1 - 1.15 * dt);
+      carAngVel = clamp(carAngVel, -MAX_AIR_SPIN, MAX_AIR_SPIN);
+      carAngle += carAngVel * dt;
+      carVX *= Math.max(0, 1 - 0.045 * dt);
+    }
+
+    carVY += GRAVITY * dt;
+    carX += carVX * dt;
+    carY += carVY * dt;
+    wheelAngle += (carVX / WHEEL_RADIUS) * dt;
+
+    const cos = Math.cos(carAngle);
+    const sin = Math.sin(carAngle);
+    const frontX = carX + cos * WHEEL_BASE_HALF;
+    const frontY = carY + sin * WHEEL_BASE_HALF;
+    const rearX = carX - cos * WHEEL_BASE_HALF;
+    const rearY = carY - sin * WHEEL_BASE_HALF;
+    const frontSurface = surfaceY(frontX);
+    const rearSurface = surfaceY(rearX);
+    const frontPen = frontY + WHEEL_RADIUS - frontSurface;
+    const rearPen = rearY + WHEEL_RADIUS - rearSurface;
+    const penetration = Math.max(frontPen, rearPen);
+
+    if (penetration > 0 && launchGrace <= 0) {
+      const landingSpeed = carVY;
+      const slope = Math.atan2(
+        frontSurface - rearSurface,
+        WHEEL_BASE_HALF * 2
+      );
+
+      carY -= penetration;
+
+      if (!grounded) {
+        const angleGap = Math.abs(normalizeAngle(carAngle - slope));
+        if (angleGap < FLIP_ANGLE) {
+          carAngle = approachAngle(carAngle, slope, 0.6);
+        }
+        carAngVel *= 0.2;
+        suspension = clamp(landingSpeed / 1000, 0, 1) * damping;
+        carVX *= landingSpeed > 600 ? 0.9 : 0.97;
+        if (landingSpeed > 220) spawnLandingDust(landingSpeed);
+        grounded = true;
+        airTime = 0;
+      }
+
+      carVY = 0;
+    } else if (grounded && penetration > -4) {
+      // Roda masih sangat dekat dengan tanah; jaga kontak agar tidak bergetar.
+      carY -= penetration;
+      carVY = 0;
+    } else if (grounded) {
+      // Lintasan menurun lebih cepat dari kendaraan: mulai melayang.
+      grounded = false;
+      airTime = 0;
+      carAngVel = clamp(carVY / 420, -1.8, 1.8);
+    } else {
+      airTime += dt;
+    }
+
+    if (grounded) {
+      const surface = surfaceY(carX);
+      const prevSurface = surfaceY(prevX);
+      const followVY = clamp((surface - prevSurface) / dt, -1300, 950);
+
+      // Cegah bagian tengah chassis menembus tanah di tanjakan tajam.
+      const centerPen = carY + WHEEL_RADIUS * 0.55 - surface;
+      if (centerPen > 0) carY -= centerPen;
+
+      carVY = followVY * (wasGrounded ? 1.25 : 0.6);
+
+      // Puncak tanjakan menjadi titik lompat alami saat kecepatan cukup.
+      const aheadSlope = surfaceSlope(carX + 110);
+      const currentSlope = surfaceSlope(carX);
+      const cresting = aheadSlope > currentSlope + 0.035;
+      if (
+        Math.abs(carVX) > 320 &&
+        followVY < -80 &&
+        cresting
+      ) {
+        grounded = false;
+        airTime = 0;
+        launchGrace = 0.18;
+        carVY = Math.min(followVY * 1.45, -200 - Math.abs(carVX) * 0.3);
+        carAngVel = clamp(currentSlope * 0.8, -1.1, 1.1);
+      }
+    }
+
+    speed = carVX / PX_PER_M;
+    distance = Math.max(distance, carX / PX_PER_M);
+
+    const targetCameraY = carY - height * 0.58;
+    cameraY = lerp(cameraY, targetCameraY, Math.min(1, dt * 5.5));
+    const carOnScreen = carY - cameraY;
+    if (carOnScreen > height * 0.74) cameraY = carY - height * 0.74;
+    if (carOnScreen < height * 0.24) cameraY = carY - height * 0.24;
+
+    suspension = Math.max(0, suspension - dt * 2.4);
+
+    const fuelBurn =
+      (0.22 +
+        (gas ? 0.95 : 0) +
+        Math.min(1, Math.abs(speed) / MAX_SPEED) * 0.25) *
+      (grounded ? 1 : 0.55) *
+      efficiency;
+    fuel = Math.max(0, fuel - fuelBurn * dt);
+
+    const roll = Math.abs(normalizeAngle(carAngle));
+    if (grounded && roll > FLIP_ANGLE) {
+      flipTime += dt;
+      if (flipTime > 1) {
+        finish("flip");
+        return;
+      }
+    } else {
+      flipTime = Math.max(0, flipTime - dt * 2);
+    }
+
+    updateDust(dt, gas, brake);
+
+    if (fuel <= 0) {
+      finish("fuel");
+      return;
+    }
+
+    syncState();
+    emitTick();
   }
 
   function syncState() {
@@ -253,24 +451,30 @@ export function createScene(canvas, options = {}) {
      Terrain helpers
      ------------------------------------------------------------------------ */
 
-  function terrainScale() {
-    return 0.8 + Math.min(1.2, distance / 900);
+  function terrainScaleAt(worldX) {
+    const meters = Math.max(0, worldX / PX_PER_M);
+    return 0.8 + Math.min(1, meters / 900);
   }
 
   function terrainAt(worldX) {
     return (
-      Math.sin(worldX * 0.0045) * 28 +
-      Math.sin(worldX * 0.011 + 1.2) * 13 +
-      Math.sin(worldX * 0.023 + 0.4) * 6
+      Math.sin(worldX * 0.0045) * 38 +
+      Math.sin(worldX * 0.011 + 2.45) * 20 +
+      Math.sin(worldX * 0.03 + Math.PI / 2) * 10
     );
   }
 
+  function surfaceY(worldX) {
+    return terrainAt(worldX) * terrainScaleAt(worldX);
+  }
+
+  function surfaceSlope(worldX) {
+    const dx = 26;
+    return Math.atan2(surfaceY(worldX + dx) - surfaceY(worldX - dx), dx * 2);
+  }
+
   function groundScreenY(worldX) {
-    return (
-      height * TERRAIN_BASE +
-      terrainAt(worldX) * terrainScale() -
-      cameraY
-    );
+    return surfaceY(worldX) - cameraY;
   }
 
   /* ------------------------------------------------------------------------
@@ -280,26 +484,25 @@ export function createScene(canvas, options = {}) {
   function renderRun() {
     const w = width;
     const h = height;
-    const cameraX = distance * PX_PER_M;
-    const carWorldX = cameraX;
+    const cameraX = carX;
     const carScreenX = w * (w <= 820 ? 0.4 : 0.38);
-    const groundY = groundScreenY(carWorldX);
+    const carScreenY = carY - cameraY;
+    const groundY = groundScreenY(carX);
     const scale = clamp(Math.min(w / 1200, h / 760), 0.65, 1.15);
-
-    const slope =
-      Math.atan2(
-        terrainAt(carWorldX + 60) * terrainScale() -
-          terrainAt(carWorldX - 60) * terrainScale(),
-        120
-      ) * 0.85;
 
     const gas = Boolean(input.state.gas);
     const brake = Boolean(input.state.brake);
-    const moving = speed > 1;
+    const moving = Math.abs(speed) > 1;
     const bob =
-      Math.sin(time * 20) * 1.4 * (speed / MAX_SPEED) +
-      Math.sin(time * 3.2) * 0.8;
-    const bodyPitch = gas ? -0.035 : brake ? 0.045 : 0;
+      (grounded
+        ? Math.sin(time * 18) * 1.2 * (Math.abs(speed) / MAX_SPEED)
+        : 0) +
+      (grounded ? Math.sin(time * 3.2) * 0.6 : 0) +
+      suspension * 5;
+    const bodyPitch = grounded ? (gas ? -0.03 : brake ? 0.04 : 0) : 0;
+    const airHeight = Math.max(0, carY + WHEEL_RADIUS - surfaceY(carX));
+    const shadowFade = clamp(1 - airHeight / 520, 0.2, 1);
+    const shadowScale = clamp(1 - airHeight / 1600, 0.55, 1);
 
     drawSky(cameraX, w, h);
     drawParallaxHills(cameraX, w, h);
@@ -308,14 +511,14 @@ export function createScene(canvas, options = {}) {
 
     // Bayangan kendaraan.
     ctx.save();
-    ctx.globalAlpha = 0.22;
+    ctx.globalAlpha = 0.24 * shadowFade;
     ctx.fillStyle = "#0a1a33";
     ctx.beginPath();
     ctx.ellipse(
       carScreenX,
       groundY + 4,
-      105 * scale,
-      15 * scale,
+      108 * scale * shadowScale,
+      15 * scale * shadowScale,
       0,
       0,
       Math.PI * 2
@@ -325,7 +528,7 @@ export function createScene(canvas, options = {}) {
 
     drawDust(dust);
 
-    drawCar(ctx, carScreenX, groundY - 34 * scale, scale, slope, wheelAngle, {
+    drawCar(ctx, carScreenX, carScreenY, scale, carAngle, wheelAngle, {
       bob,
       bodyPitch,
       gas,
@@ -335,7 +538,7 @@ export function createScene(canvas, options = {}) {
     });
 
     if (moving) {
-      drawSpeedLines(carScreenX, groundY, scale, speed);
+      drawSpeedLines(carScreenX, carScreenY + 18 * scale, scale, speed);
     }
   }
 
@@ -648,6 +851,36 @@ export function createScene(canvas, options = {}) {
      Particles
      ------------------------------------------------------------------------ */
 
+  function spawnLandingDust(strength) {
+    const scale = clamp(Math.min(width / 1200, height / 760), 0.65, 1.15);
+    const carScreenX = width * (width <= 820 ? 0.4 : 0.38);
+    const carScreenY = carY - cameraY;
+    const cos = Math.cos(carAngle);
+    const sin = Math.sin(carAngle);
+    const amount = Math.round(clamp(strength / 220, 2, 8));
+
+    for (let index = 0; index < amount; index += 1) {
+      const side = index % 2 === 0 ? -1 : 1;
+      dust.push({
+        x:
+          carScreenX +
+          cos * side * WHEEL_BASE_HALF * scale +
+          (Math.random() - 0.5) * 20,
+        y:
+          carScreenY +
+          sin * side * WHEEL_BASE_HALF * scale +
+          WHEEL_RADIUS * scale * 0.7 +
+          (Math.random() - 0.5) * 8,
+        vx: (Math.random() - 0.5) * 140,
+        vy: -20 - Math.random() * 70,
+        size: 6 + Math.random() * 8,
+        life: 0.45 + Math.random() * 0.4,
+        maxLife: 0.85,
+        color: "216, 180, 120",
+      });
+    }
+  }
+
   function updateDust(dt, gas, brake) {
     dust = dust.filter((particle) => {
       particle.life -= dt;
@@ -658,7 +891,7 @@ export function createScene(canvas, options = {}) {
       return true;
     });
 
-    if (!gas && !brake) return;
+    if (!grounded || (!gas && !brake)) return;
 
     spawnTimer -= dt;
     if (spawnTimer > 0 || speed < 2) return;
@@ -666,11 +899,20 @@ export function createScene(canvas, options = {}) {
 
     const scale = clamp(Math.min(width / 1200, height / 760), 0.65, 1.15);
     const carScreenX = width * (width <= 820 ? 0.4 : 0.38);
-    const groundY = groundScreenY(distance * PX_PER_M);
+    const carScreenY = carY - cameraY;
+    const cos = Math.cos(carAngle);
+    const sin = Math.sin(carAngle);
 
     dust.push({
-      x: carScreenX - 92 * scale + (Math.random() - 0.5) * 12,
-      y: groundY - 4 + (Math.random() - 0.5) * 6,
+      x:
+        carScreenX -
+        cos * 86 * scale +
+        (Math.random() - 0.5) * 12,
+      y:
+        carScreenY -
+        sin * 86 * scale +
+        WHEEL_RADIUS * scale * 0.7 +
+        (Math.random() - 0.5) * 6,
       vx: -70 - Math.random() * 90,
       vy: -18 - Math.random() * 32,
       size: 5 + Math.random() * 9,
@@ -1505,6 +1747,7 @@ export function createScene(canvas, options = {}) {
   return {
     setInput,
     setBest,
+    setLevels,
     startRun,
     pause,
     resume,
