@@ -139,10 +139,12 @@ window.__CLA_GAME_BOOTED__ = true;
 
 try {
   initLucide();
-  session = await requireAuth();
+  session = await requireAuth({ redirectOnInvalid: false });
 
   if (session) {
     await initGame(session);
+  } else {
+    showBootError({ name: "AuthRequiredError" });
   }
 } catch (error) {
   console.error("[ChassisLearnAr] Gagal memuat game:", error);
@@ -672,7 +674,9 @@ function showBootError(error) {
   const message =
     error?.name === "TimeoutError"
       ? "Pemuatan sesi terlalu lama. Periksa koneksi internet, lalu muat ulang halaman."
-      : "Periksa koneksi internet atau coba masuk kembali dari dashboard.";
+      : error?.name === "AuthRequiredError"
+        ? "Sesi login tidak ditemukan atau sudah berakhir. Masuk kembali sebelum membuka game."
+        : "Periksa koneksi internet atau coba masuk kembali dari dashboard.";
 
   setText("#game-error-message", message);
   showScreen("error");

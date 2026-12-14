@@ -16,40 +16,51 @@ const DASHBOARD_URL = new URL("../../dashboard.html", import.meta.url);
    Session
    -------------------------------------------------------------------------- */
 
-export async function requireAuth() {
+export async function requireAuth(options = {}) {
+  const redirectOnInvalid = options.redirectOnInvalid !== false;
   if (!isSupabaseConfigured) {
-    return getDemoSession();
+    return getDemoSession(redirectOnInvalid);
   }
 
   if (!supabase) {
-    redirectToLogin("error=auth");
+    if (redirectOnInvalid) redirectToLogin("error=auth");
     return null;
   }
 
   let session = null;
 
   try {
-    const { data, error } = await withTimeout(
-      supabase.auth.getSession(),
-      SESSION_TIMEOUT_MS,
-      "Pemuatan sesi"
+    const { data, error } = await waitForInitialSession(
+      supabase,
+      SESSION_TIMEOUT_MS
     );
 
     if (error) throw error;
-    session = data.session;
+    session = data?.session || null;
   } catch (error) {
-    // Timeout ditampilkan sebagai panel error oleh dashboard. Error sesi
-    // lain (misalnya refresh token tidak valid) diarahkan ke halaman masuk.
+    // Timeout atau keadaan pemulihan sementara tidak boleh langsung dianggap
+    // logout. Pemakai tetap melihat halaman loading/error milik halaman tujuan.
     if (error?.name === "TimeoutError") throw error;
 
     console.warn("[ChassisLearnAr] Gagal memuat sesi:", error);
-    clearLocalAuth();
-    redirectToLogin("error=sesi");
-    return null;
+
+    const invalidSession =
+      error?.code === "refresh_token_not_found" ||
+      error?.message?.toLower?.().includes("refresh token") ||
+      error?.message?.toLower?.().includes("invalid refresh token") ||
+      error?.status === 401;
+
+    if (invalidSession) {
+      clearLocalAuth();
+      if (redirectOnInvalid) redirectToLogin("error=sesi");
+      return null;
+    }
+
+    throw error;
   }
 
   if (!session) {
-    redirectToLogin();
+    if (redirectOnInvalid) redirectToLogin();
     return null;
   }
 
@@ -96,7 +107,7 @@ export async function requireAuth() {
   }
 
   if (profile.status && profile.status !== "aktif") {
-    await signOut("error=nonaktif");
+    if (redirectOnInvalid) await signOut("error=nonaktif");
     return null;
   }
 
@@ -124,18 +135,18 @@ export async function requireRole(role) {
    Demo session
    -------------------------------------------------------------------------- */
 
-function getDemoSession() {
+function getDemoSession(redirectOnInvalid = true) {
   try {
     const raw = localStorage.getItem(DEMO_SESSION_KEY);
     if (!raw) {
-      redirectToLogin();
+      if (redirectOnInvalid) redirectToLogin();
       return null;
     }
 
     const profile = JSON.parse(raw);
     if (!profile || !profile.email) {
       localStorage.removeItem(DEMO_SESSION_KEY);
-      redirectToLogin();
+      if (redirectOnInvalid) redirectToLogin();
       return null;
     }
 
@@ -147,7 +158,7 @@ function getDemoSession() {
     };
   } catch {
     localStorage.removeItem(DEMO_SESSION_KEY);
-    redirectToLogin();
+    if (redirectOnInvalid) redirectToLogin();
     return null;
   }
 }
@@ -197,6 +208,48 @@ export function clearLocalAuth() {
 /* --------------------------------------------------------------------------
    Helpers
    -------------------------------------------------------------------------- */
+
+async function waitForInitialSession(client, timeoutMs) {
+  const getSessionPromise = client.auth.getSession();
+
+  if (typeof client.auth.onAuthStateChange !== "function") {
+    return withTimeout(getSessionPromise, timeoutMs, "Pemuatan sesi");
+  }
+
+  let initialSessionResolved = false;
+  let unsubscribe = null;
+
+  const initialState = new Promise((resolve) => {
+    const subscriptionResult = client.auth.onAuthStateChange(
+      (event, nextSession) => {
+        if (initialSessionResolved) return;
+        if (event !== "INITIAL_SESSION") return;
+
+        initialSessionResolved = true;
+        resolve({ data: { session: nextSession || null }, error: null });
+      }
+    );
+
+    const subscriptionData = subscriptionResult?.data;
+    unsubscribe =
+      subscriptionData?.subscription?.unsubscribe ||
+      subscriptionResult?.subscription?.unsubscribe ||
+      subscriptionResult?.unsubscribe;
+  });
+
+  try {
+    return await Promise.race([
+      initialState,
+      withTimeout(getSessionPromise, timeoutMs, "Pemuatan sesi"),
+    ]);
+  } finally {
+    try {
+      unsubscribe?.();
+    } catch {
+      // Langganan auth hanya dipakai sementara untuk proses pemulihan sesi.
+    }
+  }
+}
 
 function redirectToLogin(query = "") {
   location.replace(`${LOGIN_URL.href}${query ? `?${query}` : ""}`);
