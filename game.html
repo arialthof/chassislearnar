@@ -49,8 +49,8 @@
 
         <div class="game-topbar__stats">
           <span class="game-preview-badge">
-            <i data-lucide="sparkles"></i>
-            Pratinjau
+            <i data-lucide="badge-check"></i>
+            Edisi Siswa
           </span>
           <span class="game-coin-chip" title="Koin kamu">
             <i data-lucide="coins"></i>
@@ -135,6 +135,21 @@
             <div class="game-menu-achievements__list" id="game-achievement-list"></div>
           </div>
 
+          <div class="game-coin-warning" id="menu-coin-warning" hidden>
+            <i data-lucide="circle-alert"></i>
+            <div class="game-coin-warning__text">
+              <strong>Koin belum cukup</strong>
+              <span>
+                Butuh <span id="menu-coin-warning-fee">50</span> koin untuk biaya masuk.
+                Ikuti kuis isi koin untuk mendapat 100 koin.
+              </span>
+            </div>
+            <button type="button" class="btn btn-soft btn-sm" id="game-coin-quiz">
+              <i data-lucide="coins"></i>
+              Kuis isi koin
+            </button>
+          </div>
+
           <div class="game-menu-actions">
             <button type="button" class="btn btn-primary btn-lg game-start" id="game-start">
               <i data-lucide="play"></i>
@@ -152,8 +167,8 @@
 
           <p class="game-menu-panel__note">
             <i data-lucide="info"></i>
-            Mode hasil: lintasan aktif. Hasil dan reward disimpan melalui server;
-            biaya masuk koin masih memakai aturan pratinjau berikutnya.
+            Setiap uji memotong 50 koin. Kumpulkan koin lintasan setiap 50 m
+            dan bonus rekor baru.
           </p>
         </div>
 
@@ -269,8 +284,9 @@
 
           <p class="game-garage__note">
             <i data-lucide="circle-help"></i>
-            Jawaban benar memvalidasi dan menyimpan level ketika terhubung ke
-            Supabase. Mode demo tetap menggunakan contoh kuis lokal.
+            Upgrade tidak memakai koin. Jawaban benar menaikkan level komponen
+            dan tersimpan ke akunmu; jawaban salah memberi soal baru untuk
+            dicoba lagi.
           </p>
         </div>
       </section>
@@ -283,6 +299,10 @@
           <div class="hud-stat">
             <span>Jarak</span>
             <strong id="hud-distance">0 m</strong>
+            <small class="hud-stat__coins">
+              <i data-lucide="coins"></i>
+              <span id="hud-coins">0</span> koin
+            </small>
           </div>
 
           <div class="hud-fuel">
@@ -334,7 +354,7 @@
         <span class="game-hud__event" id="hud-event" aria-live="polite" hidden></span>
         <span class="game-hud__tag">
           <i data-lucide="sparkles"></i>
-          Pratinjau lintasan
+          Uji lintas medan
         </span>
       </div>
 
@@ -386,17 +406,46 @@
               <strong id="result-best">0 m</strong>
             </div>
             <div class="result-stat">
-              <span>Koin</span>
+              <span>Koin didapat</span>
               <strong id="result-coins">0</strong>
+            </div>
+          </div>
+
+          <div class="result-breakdown">
+            <div>
+              <span>Biaya masuk</span>
+              <strong id="result-fee">-50</strong>
+            </div>
+            <div>
+              <span>Koin lintasan</span>
+              <strong id="result-track-coins">0</strong>
+            </div>
+            <div>
+              <span>Bonus rekor</span>
+              <strong id="result-bonus">0</strong>
+            </div>
+            <div class="result-breakdown__achievement" id="result-achievement-row" hidden>
+              <span>Bonus pencapaian</span>
+              <strong id="result-achievement">0</strong>
+            </div>
+            <div>
+              <span>Saldo koin</span>
+              <strong id="result-balance">0</strong>
             </div>
           </div>
 
           <p class="result-note">
             <i data-lucide="info"></i>
-            Hasil lintasan divalidasi dan disimpan melalui server saat tersedia.
+            Biaya masuk dipotong saat mulai. Koin lintasan setiap 50 m, bonus
+            rekor baru, dan bonus pencapaian dihitung server, lalu ditambahkan
+            ke saldo setelah hasil tersimpan.
           </p>
 
           <div class="game-dialog__actions">
+            <button type="button" class="btn btn-soft btn-block" id="result-save" hidden>
+              <i data-lucide="cloud-upload"></i>
+              Simpan ulang hasil
+            </button>
             <button type="button" class="btn btn-primary btn-block" id="result-retry">
               <i data-lucide="rotate-ccw"></i>
               Uji lagi
@@ -438,6 +487,13 @@
          ================================================================ -->
     <dialog class="game-modal" id="component-dialog">
       <div class="game-modal__card" id="component-dialog-content"></div>
+    </dialog>
+
+    <!-- ================================================================
+         Dialog kuis isi koin
+         ================================================================ -->
+    <dialog class="game-modal" id="coin-quiz-dialog">
+      <div class="game-modal__card" id="coin-quiz-content"></div>
     </dialog>
 
     <script src="assets/vendor/supabase.js"></script>

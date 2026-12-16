@@ -19,6 +19,8 @@ const MAX_AIR_SPIN = GAME_CONFIG.maxAirSpin;
 const WHEEL_BASE_HALF = GAME_CONFIG.wheelBaseHalf;
 const WHEEL_RADIUS = GAME_CONFIG.wheelRadius;
 const FLIP_ANGLE = GAME_CONFIG.flipAngle;
+const COIN_INTERVAL_METERS = GAME_CONFIG.coinIntervalMeters;
+const COIN_VALUE = GAME_CONFIG.coinValue;
 const lerp = (from, to, amount) => from + (to - from) * amount;
 const normalizeAngle = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
 
@@ -70,11 +72,15 @@ export function createScene(canvas, options = {}) {
   let spawnTimer = 0;
   let reachedCheckpoints = new Set();
   let reachedFuelPickups = new Set();
+  let runCoins = 0;
+  let nextCoinMarker = COIN_INTERVAL_METERS;
+  let coinPulse = 0;
 
   const state = {
     distance: 0,
     speed: 0,
     fuel: 100,
+    coins: 0,
     bestDistance: 0,
   };
 
@@ -115,6 +121,9 @@ export function createScene(canvas, options = {}) {
     spawnTimer = 0;
     reachedCheckpoints = new Set();
     reachedFuelPickups = new Set();
+    runCoins = 0;
+    nextCoinMarker = COIN_INTERVAL_METERS;
+    coinPulse = 0;
     accumulator = 0;
     lastFrame = performance.now();
     mode = "run";
@@ -400,12 +409,31 @@ export function createScene(canvas, options = {}) {
           fuel,
           speed,
           bestDistance,
+          coins: runCoins,
           fuelPickup: pickupMeter,
           gas: Boolean(input.state.gas),
           brake: Boolean(input.state.brake),
         });
       }
     });
+
+    while (distance >= nextCoinMarker) {
+      runCoins += COIN_VALUE;
+      coinPulse = 1;
+      onTick({
+        distance,
+        fuel,
+        speed,
+        bestDistance,
+        coins: runCoins,
+        coinPickup: nextCoinMarker,
+        coinValue: COIN_VALUE,
+        gas: Boolean(input.state.gas),
+        brake: Boolean(input.state.brake),
+      });
+      nextCoinMarker += COIN_INTERVAL_METERS;
+    }
+    coinPulse = Math.max(0, coinPulse - dt * 2.6);
 
     const targetCameraY = carY - height * 0.58;
     cameraY = lerp(
@@ -457,6 +485,7 @@ export function createScene(canvas, options = {}) {
     state.distance = distance;
     state.speed = speed;
     state.fuel = fuel;
+    state.coins = runCoins;
     state.bestDistance = bestDistance;
   }
 
@@ -465,6 +494,7 @@ export function createScene(canvas, options = {}) {
       distance,
       fuel,
       speed,
+      coins: runCoins,
       bestDistance,
       gas: Boolean(input.state.gas),
       brake: Boolean(input.state.brake),
@@ -486,6 +516,7 @@ export function createScene(canvas, options = {}) {
       distance: finalDistance,
       bestDistance,
       fuel: Math.floor(fuel),
+      coins: runCoins,
     });
   }
 
@@ -571,6 +602,7 @@ export function createScene(canvas, options = {}) {
     drawSky(cameraX, w, h);
     drawParallaxHills(cameraX, w, h);
     drawTerrain(cameraX, carScreenX, w, h);
+    drawPickups(cameraX, carScreenX, w, scale);
     drawDistanceMarkers(cameraX, carScreenX, w, h);
 
     // Bayangan kendaraan.
@@ -852,6 +884,165 @@ export function createScene(canvas, options = {}) {
         ctx.fill();
       }
     }
+    ctx.restore();
+  }
+
+  function drawPickups(cameraX, carScreenX, w, scale) {
+    const viewMinMeters = (cameraX - carScreenX) / PX_PER_M - 12;
+    const viewMaxMeters = (cameraX + (w - carScreenX)) / PX_PER_M + 12;
+
+    // Koin lintasan setiap 50 m. Koin terkumpul otomatis sesuai jarak.
+    const firstCoin = Math.max(
+      nextCoinMarker,
+      Math.ceil(viewMinMeters / COIN_INTERVAL_METERS) * COIN_INTERVAL_METERS
+    );
+    for (
+      let meter = firstCoin;
+      meter <= viewMaxMeters;
+      meter += COIN_INTERVAL_METERS
+    ) {
+      if (meter <= 0 || meter < nextCoinMarker) continue;
+      const worldX = meter * PX_PER_M;
+      const x = carScreenX + (worldX - cameraX);
+      if (x < -60 || x > w + 60) continue;
+      const y = groundScreenY(worldX) - 56 * scale;
+      drawCoin(
+        x,
+        y - Math.sin(time * 3 + meter * 0.04) * 3,
+        time + meter * 0.02,
+        scale
+      );
+    }
+
+    // Jeriken bensin di titik pickup.
+    GAME_CONFIG.fuelPickupMeters.forEach((meter) => {
+      if (reachedFuelPickups.has(meter)) return;
+      const worldX = meter * PX_PER_M;
+      const x = carScreenX + (worldX - cameraX);
+      if (x < -80 || x > w + 80) return;
+      const y = groundScreenY(worldX);
+      drawFuelPickup(x, y, scale, meter);
+    });
+  }
+
+  function drawCoin(x, y, phase, scale) {
+    const s = scale * 0.92;
+    const spin = Math.cos(phase * 2.8);
+    const squash = Math.max(0.3, Math.abs(spin));
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.globalAlpha = 0.22;
+    ctx.fillStyle = "#0a1a33";
+    ctx.beginPath();
+    ctx.ellipse(0, 34 * s, 15 * s, 4 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    ctx.scale(squash * s, s);
+    const glow = ctx.createRadialGradient(0, 0, 3, 0, 0, 27);
+    glow.addColorStop(0, "rgba(253, 230, 138, 0.85)");
+    glow.addColorStop(1, "rgba(253, 230, 138, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, 27, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = spin >= 0 ? "#fbbf24" : "#f59e0b";
+    ctx.beginPath();
+    ctx.arc(0, 0, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#b45309";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    ctx.strokeStyle = "#fde68a";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 10, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = "#92400e";
+    ctx.beginPath();
+    for (let index = 0; index < 8; index += 1) {
+      const radius = index % 2 === 0 ? 6.5 : 3;
+      const angle = (index / 8) * Math.PI * 2 - Math.PI / 2;
+      const px = Math.cos(angle) * radius;
+      const py = Math.sin(angle) * radius;
+      if (index === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawFuelPickup(x, groundY, scale, meter) {
+    const s = scale * 1.02;
+    const bob = Math.sin(time * 2.6 + meter * 0.01) * 2.5;
+
+    ctx.save();
+    ctx.translate(x, groundY + bob);
+    ctx.globalAlpha = 0.22;
+    ctx.fillStyle = "#0a1a33";
+    ctx.beginPath();
+    ctx.ellipse(0, 4 * s, 24 * s, 6 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    ctx.scale(s, s);
+    const glow = ctx.createRadialGradient(0, -34, 4, 0, -34, 50);
+    glow.addColorStop(0, "rgba(248, 113, 113, 0.34)");
+    glow.addColorStop(1, "rgba(248, 113, 113, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, -34, 50, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Badan jeriken.
+    ctx.fillStyle = "#dc2626";
+    roundRectPath(ctx, -18, -58, 36, 46, 7);
+    ctx.fill();
+    ctx.strokeStyle = "#991b1b";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // Pegangan dan tutup.
+    ctx.fillStyle = "#b91c1c";
+    roundRectPath(ctx, -10, -68, 20, 10, 4);
+    ctx.fill();
+    ctx.fillStyle = "#facc15";
+    roundRectPath(ctx, 6, -76, 10, 8, 2);
+    ctx.fill();
+
+    // Label.
+    ctx.fillStyle = "#fef3c7";
+    roundRectPath(ctx, -12, -46, 24, 22, 4);
+    ctx.fill();
+    ctx.fillStyle = "#b91c1c";
+    ctx.font = "800 9px 'Plus Jakarta Sans', sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("+25%", 0, -34);
+
+    // Panah isi.
+    ctx.strokeStyle = "#fef3c7";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-18, -35);
+    ctx.lineTo(-26, -35);
+    ctx.moveTo(-22, -39);
+    ctx.lineTo(-26, -35);
+    ctx.lineTo(-22, -31);
+    ctx.stroke();
+
+    // Label atas.
+    ctx.fillStyle = "#7f1d1d";
+    roundRectPath(ctx, -25, -92, 50, 16, 6);
+    ctx.fill();
+    ctx.fillStyle = "#fef2f2";
+    ctx.font = "800 8px 'Plus Jakarta Sans', sans-serif";
+    ctx.fillText("BENSIN", 0, -83);
     ctx.restore();
   }
 

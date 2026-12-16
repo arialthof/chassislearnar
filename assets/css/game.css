@@ -556,6 +556,62 @@
   font-size: 0.52rem;
 }
 
+.game-coin-warning {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0 0 0.85rem;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid #fcd34d;
+  border-radius: 14px;
+  color: #92400e;
+  background: #fffbeb;
+}
+
+.game-coin-warning[hidden] {
+  display: none;
+}
+
+.game-coin-warning > svg {
+  width: 20px;
+  height: 20px;
+  color: #d97706;
+}
+
+.game-coin-warning__text {
+  min-width: 0;
+}
+
+.game-coin-warning__text strong {
+  display: block;
+  color: #78350f;
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.game-coin-warning__text span {
+  display: block;
+  margin-top: 0.12rem;
+  color: #92400e;
+  font-size: 0.62rem;
+  line-height: 1.4;
+}
+
+.game-coin-warning .btn {
+  flex: none;
+  padding: 0.45rem 0.6rem;
+  color: #78350f;
+  background: #fef3c7;
+  font-size: 0.64rem;
+  white-space: nowrap;
+}
+
+.game-coin-warning .btn:hover {
+  background: #fde68a;
+}
+
 .game-menu-actions {
   display: flex;
   gap: 0.55rem;
@@ -940,6 +996,50 @@
   font-variant-numeric: tabular-nums;
 }
 
+.hud-stat__coins {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0.18rem;
+  color: #fde68a;
+  font-size: 0.62rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.hud-stat .hud-stat__coins span {
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.hud-stat__coins svg {
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+
+.hud-stat__coins.is-pulse {
+  animation: game-coin-pulse 0.45s var(--ease);
+}
+
+@keyframes game-coin-pulse {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    color: #fff7cc;
+    transform: scale(1.16);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
 .hud-fuel {
   min-width: 0;
 }
@@ -1243,6 +1343,57 @@
   color: var(--sky-500);
 }
 
+.result-breakdown {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem;
+  margin: 0 0 0.8rem;
+}
+
+.result-breakdown > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 11px;
+  background: #fff;
+}
+
+.result-breakdown span {
+  color: var(--muted);
+  font-size: 0.58rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.result-breakdown strong {
+  color: var(--ink);
+  font-size: 0.74rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.result-breakdown > div.result-breakdown__achievement {
+  border-color: #fde68a;
+  background: #fffbeb;
+}
+
+.result-breakdown > div.result-breakdown__achievement strong {
+  color: #b45309;
+}
+
+.result-breakdown > div:last-child {
+  border-color: var(--sky-200);
+  background: var(--sky-50);
+}
+
+.result-breakdown > div:last-child strong {
+  color: var(--sky-700);
+}
+
 /* --------------------------------------------------------------------------
    Dialog komponen
    -------------------------------------------------------------------------- */
@@ -1491,6 +1642,43 @@
 .quiz-feedback.is-wrong {
   color: #991b1b;
   background: #fee2e2;
+}
+
+.coin-quiz-balance {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0 0 0.85rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 13px;
+  background: var(--sky-50);
+}
+
+.coin-quiz-balance span {
+  color: var(--muted);
+  font-size: 0.66rem;
+  font-weight: 700;
+}
+
+.coin-quiz-balance strong {
+  color: var(--brand-navy);
+  font-size: 1.05rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.coin-quiz-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.55rem;
+}
+
+.coin-quiz-actions .btn {
+  flex: 1 1 auto;
+  justify-content: center;
 }
 
 .quiz-preview__note {
@@ -1775,6 +1963,15 @@
     font-size: 0.8rem;
   }
 
+  .hud-stat__coins {
+    font-size: 0.55rem;
+  }
+
+  .hud-stat__coins svg {
+    width: 11px;
+    height: 11px;
+  }
+
   .hud-fuel__head span {
     font-size: 0.49rem;
   }
@@ -1823,11 +2020,32 @@
   .result-stat strong {
     font-size: 0.92rem;
   }
+
+  .result-breakdown {
+    gap: 0.32rem;
+  }
+
+  .result-breakdown > div {
+    padding: 0.45rem 0.5rem;
+  }
+
+  .result-breakdown strong {
+    font-size: 0.7rem;
+  }
 }
 
 @media (max-width: 420px) {
   .game-brand__text small {
     display: none;
+  }
+
+  .game-coin-warning {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .game-coin-warning .btn {
+    grid-column: 1 / -1;
+    width: 100%;
   }
 
   .game-topbar .badge--demo {
@@ -1912,6 +2130,11 @@
   .game-menu-panel__lead,
   .game-menu-panel__note {
     display: none;
+  }
+
+  .game-coin-warning {
+    margin-bottom: 0.6rem;
+    padding: 0.45rem 0.55rem;
   }
 
   .game-menu-stats {
@@ -2006,7 +2229,18 @@
 
   .game-menu-panel {
     width: min(560px, 65vw);
-    max-height: calc(100dvh - var(--game-topbar-h) - 0.7rem);
+    max-height: calc(
+      100dvh - var(--game-topbar-h) - 1rem - env(safe-area-inset-top, 0px) -
+        env(safe-area-inset-bottom, 0px)
+    );
+    margin: auto 0 0;
+    overflow-y: auto;
+  }
+
+  .game-screen--menu {
+    align-items: flex-end;
+    padding-top: 0.5rem;
+    padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
   }
 
   .game-menu-panel__lead,
@@ -2126,5 +2360,59 @@
     width: 18px;
     height: 18px;
     font-size: 0.55rem;
+  }
+}
+
+/* Hasil ringkas pada ponsel landscape bertinggi terbatas */
+@media (max-height: 560px) and (orientation: landscape) {
+  .game-dialog--result {
+    width: min(640px, 100%);
+    padding: 1rem 1.2rem;
+  }
+
+  .game-dialog--result .game-dialog__icon,
+  .game-dialog--result .game-eyebrow,
+  .game-dialog--result .result-note {
+    display: none;
+  }
+
+  .game-dialog--result h2 {
+    margin: 0 0 0.2rem;
+  }
+
+  .game-dialog--result > p {
+    margin-bottom: 0.5rem;
+    font-size: 0.74rem;
+  }
+
+  .game-dialog--result .result-grid {
+    margin: 0.5rem 0;
+  }
+
+  .game-dialog--result .result-stat {
+    padding: 0.45rem 0.3rem;
+  }
+
+  .game-dialog--result .result-breakdown {
+    margin-bottom: 0.6rem;
+  }
+
+  .game-dialog--result .result-breakdown > div {
+    padding: 0.4rem 0.55rem;
+  }
+
+  .game-dialog--result .game-dialog__actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.4rem;
+  }
+
+  .game-dialog--result .game-dialog__actions .btn {
+    padding: 0.55rem 0.6rem;
+    font-size: 0.72rem;
+  }
+
+  .game-dialog--result #result-save {
+    grid-column: 1 / -1;
   }
 }

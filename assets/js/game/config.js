@@ -35,7 +35,14 @@ export const GAME_CONFIG = Object.freeze({
 
   checkpoints: [100, 500, 1000, 2000, 5000],
   fuelPickupMeters: [250, 750, 1250, 2250, 3500],
-  fuelPickupAmount: 18,
+  fuelPickupAmount: 25,
+
+  entryFee: 50,
+  starterCoins: 500,
+  coinIntervalMeters: 50,
+  coinValue: 5,
+  newBestBonus: 50,
+  coinQuizReward: 100,
 
   terrainDifficulty: {
     startScale: 0.8,

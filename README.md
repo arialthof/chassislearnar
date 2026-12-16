@@ -30,14 +30,30 @@ Yang sudah tersedia:
 - Dashboard tidak menunggu selamanya jika sesi atau server lambat. Jika
   pemeriksaan sesi melewati batas waktu, muncul panel error dengan tombol
   **Muat ulang** dan **Masuk ulang**.
+- **Chassis Garage: Uji Lintas Medan** (`game.html`): game lintasan off-road
+  tanpa akhir berbasis Canvas 2D dengan kontrol keyboard dan sentuh, responsif
+  untuk ponsel portrait/landscape maupun laptop.
+  - Saldo awal siswa 500 koin, biaya masuk 50 koin per run, koin lintasan
+    5 koin setiap 50 meter, bonus rekor baru 50 koin, jeriken +25% bensin, dan
+    efisiensi bahan bakar +1% per total level upgrade (maksimum +20%).
+  - Empat upgrade komponen (Suspensi, Rem, Kemudi, Roda) sampai level 5,
+    gratis, dan menaikkan level lewat satu jawaban benar kuis komponen; jawaban
+    salah memuat soal baru. Upgrade memberi 40 XP dan tidak memakai koin.
+  - Kuis isi koin terpisah memberi 100 koin saat saldo kurang dari 50 koin.
+  - Hasil lintasan, rekor, biaya masuk, upgrade, pencapaian, dan leaderboard
+    disimpan di Supabase. Pencapaian (`first_ride`, jarak 500/1.000/5.000 m,
+    master komponen) memberi bonus koin dan XP yang langsung tercermin di UI.
+  - Mode demo lokal dengan aturan ekonomi dan progres garasi yang sama.
 - Skema database Supabase lengkap dengan Row Level Security (RLS) untuk
   `profiles`, `kelas`, `materi`, `kuis`, `soal`, `hasil_kuis`,
-  `progress_materi`, dan `game_progress`.
+  `progress_materi`, `game_progress`, `game_runs`, `game_entry_fees`,
+  `game_upgrade_history`, `game_achievements`,
+  `game_student_achievements`, dan `game_missions`.
 
-Belum dikerjakan: halaman materi, halaman kuis, game Chassis Garage, halaman
-profil/riwayat lengkap, dan panel guru. Tautan yang belum tersedia menampilkan
-notifikasi "segera hadir"; tautan **Profil** di dashboard membuka dialog
-pengaturan profil.
+Belum dikerjakan: halaman materi, halaman kuis reguler, halaman
+profil/riwayat lengkap, panel guru, dan aktivasi UI misi harian. Tautan yang
+belum tersedia menampilkan notifikasi "segera hadir"; tautan **Profil** di
+dashboard membuka dialog pengaturan profil.
 
 ## Teknologi
 
@@ -84,6 +100,10 @@ website otomatis berjalan dalam **mode demo**:
 - Akun demo bisa dibuat lewat tab **Daftar**.
 - Data dashboard diambil dari `assets/js/demo-data.js` dan disimpan di
   `localStorage` (`cla_demo_session`, `cla_demo_account`).
+- Chassis Garage mode demo menyimpan saldo koin di `cla_demo_game_coins`
+  (mulai 500), progres garasi di `cla_demo_game_progress`, dan rekor pratinjau
+  di `localStorage`. Biaya masuk, reward, kuis, dan pencapaian disimulasikan
+  lokal tanpa menulis ke Supabase.
 
 Gunakan tombol **Isi akun demo** di halaman login untuk mencoba lebih cepat.
 
@@ -102,8 +122,10 @@ Gunakan tombol **Isi akun demo** di halaman login untuk mencoba lebih cepat.
    ```
 
    Migration ada di `supabase/migrations/` dan membuat tabel, trigger, view,
-   kebijakan RLS, serta data kelas. Migration terbaru menyisakan dua kelas
-   untuk angkatan XI: **XI TKR 1** dan **XI TKR 2**. Nama kelas memakai
+   RPC game, kebijakan RLS, serta data kelas. Migration terbaru
+   (`20261215120000_game_economy.sql`) mengatur ekonomi koin, biaya masuk,
+   kuis isi koin, bank soal, dan hak akses `game_progress`. Dua kelas angkatan
+   XI yang tersedia: **XI TKR 1** dan **XI TKR 2**; nama kelas memakai
    **TKR**, sedangkan nama jurusan tetap **TKRO** (Teknik Kendaraan Ringan
    Otomotif).
 
@@ -205,12 +227,14 @@ setelah akun tersebut masuk.
 chassislearnar/
 ├── index.html                  # Login & daftar
 ├── dashboard.html              # Dashboard siswa
+├── game.html                   # Chassis Garage
 ├── assets/
 │   ├── css/
 │   │   ├── base.css            # Token desain, reset, tipografi
 │   │   ├── components.css      # Tombol, input, badge, panel, modal
 │   │   ├── auth.css            # Halaman login/daftar
-│   │   └── app.css             # Shell aplikasi & dashboard
+│   │   ├── app.css             # Shell aplikasi & dashboard
+│   │   └── game.css            # Tampilan Chassis Garage
 │   ├── img/                    # Logo, favicon, ilustrasi chassis
 │   └── js/
 │       ├── config.js           # URL & anon key Supabase
@@ -219,10 +243,12 @@ chassislearnar/
 │       ├── auth.js             # Logika login/daftar/reset password
 │       ├── auth-guard.js       # Proteksi halaman & sesi
 │       ├── demo-data.js        # Data contoh dashboard
-│       └── dashboard.js        # Logika dashboard
+│       ├── dashboard.js        # Logika dashboard
+│       └── game/               # Controller, scene Canvas, input, config, run state
+├── game/spec/                  # Spesifikasi, aturan, CR, dan checklist rilis
 ├── supabase/
 │   ├── config.toml             # Konfigurasi project Supabase lokal
-│   └── migrations/             # Skema database + RLS + seed kelas
+│   └── migrations/             # Skema database + RLS + RPC + seed kelas/soal
 └── admin/                      # Rencana panel guru
 ```
 
@@ -230,9 +256,13 @@ chassislearnar/
 
 - `soal.jawaban_benar` tidak dapat dibaca siswa. Gunakan view `soal_siswa`
   untuk menampilkan pertanyaan tanpa kunci jawaban.
-- Penilaian kuis sebaiknya dilakukan lewat RPC di server (belum dibuat) agar
-  skor tidak bisa dipalsukan dari browser. Kebijakan insert `hasil_kuis`
-  sengaja belum dibuka.
+- Penilaian kuis, upgrade komponen, ekonomi koin, pencapaian, dan hasil
+  lintasan dilakukan lewat RPC server (`submit_component_quiz`,
+  `submit_coin_quiz`, `start_game_run`, `submit_game_run`,
+  `refresh_game_achievements`) agar tidak bisa dipalsukan dari browser.
+  `game_progress` hanya dapat dibaca siswa; penulisan langsung ditolak.
+- Biaya masuk dicatat di `game_entry_fees` dan submit lintasan memakai
+  idempotency key untuk mencegah penagihan/reward ganda.
 - Trigger `protect_profile_fields` mencegah siswa mengubah `role`, `status`,
   `koin`, `xp`, `level`, dan `kelas_id` miliknya sendiri. Siswa tetap boleh
   mengubah `nama_lengkap` dan `nama_panggilan` miliknya; nama panggilan dibatasi
@@ -259,8 +289,7 @@ chassislearnar/
 ## Rencana Berikutnya
 
 - Halaman daftar materi dan detail materi (teks, gambar, video).
-- Kuis interaktif dengan penilaian otomatis.
-- Game Chassis Garage: lintasan off-road tanpa henti, kuis upgrade komponen,
-  dan tantangan bensin.
+- Halaman kuis reguler dengan penilaian otomatis.
 - Halaman profil, riwayat, dan leaderboard lengkap.
 - Panel guru untuk mengelola materi, kuis, kelas, dan nilai siswa.
+- Aktivasi UI misi harian Chassis Garage.
