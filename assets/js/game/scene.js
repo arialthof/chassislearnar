@@ -13,19 +13,54 @@ const GRAVITY = GAME_CONFIG.gravity;
 const ENGINE_ACCEL = GAME_CONFIG.engineAccel;
 const BRAKE_ACCEL = GAME_CONFIG.brakeAccel;
 const REVERSE_ACCEL = GAME_CONFIG.reverseAccel;
-const ROLL_RESIST = GAME_CONFIG.rollResist;
+const COAST_DECEL = GAME_CONFIG.coastDecel;
+const COAST_DRAG = GAME_CONFIG.coastDrag;
+const COAST_GRAVITY_FACTOR = GAME_CONFIG.coastGravityFactor;
 const AIR_TORQUE = GAME_CONFIG.airTorque;
 const MAX_AIR_SPIN = GAME_CONFIG.maxAirSpin;
 const WHEEL_BASE_HALF = GAME_CONFIG.wheelBaseHalf;
 const WHEEL_RADIUS = GAME_CONFIG.wheelRadius;
 const FLIP_ANGLE = GAME_CONFIG.flipAngle;
 const COIN_INTERVAL_METERS = GAME_CONFIG.coinIntervalMeters;
-const COIN_VALUE = GAME_CONFIG.coinValue;
+const COIN_RNG_MODULUS = 2147483647;
+const COIN_RNG_MULTIPLIER = 48271;
 const lerp = (from, to, amount) => from + (to - from) * amount;
 const normalizeAngle = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
+const ROCK_SHAPES = [
+  [
+    [-1.05, 0.35],
+    [-0.86, -0.35],
+    [-0.34, -0.92],
+    [0.26, -0.86],
+    [0.88, -0.42],
+    [1.06, 0.3],
+  ],
+  [
+    [-1.0, 0.32],
+    [-0.78, -0.44],
+    [-0.16, -1.0],
+    [0.42, -0.74],
+    [0.95, -0.28],
+    [1.02, 0.34],
+  ],
+  [
+    [-1.06, 0.36],
+    [-0.68, -0.6],
+    [-0.08, -0.84],
+    [0.52, -0.86],
+    [0.92, -0.16],
+    [1.0, 0.32],
+  ],
+];
 
 function approachAngle(current, target, amount) {
   return current + normalizeAngle(target - current) * amount;
+}
+
+function normalizeCoinSeed(value) {
+  const seed = Math.floor(Number(value) || 1);
+  const seedRange = COIN_RNG_MODULUS - 1;
+  return (((seed - 1) % seedRange) + seedRange) % seedRange + 1;
 }
 
 export function createScene(canvas, options = {}) {
@@ -74,7 +109,11 @@ export function createScene(canvas, options = {}) {
   let reachedFuelPickups = new Set();
   let runCoins = 0;
   let nextCoinMarker = COIN_INTERVAL_METERS;
+  let coinRngState = 1;
+  let terrainSeed = 1;
   let coinPulse = 0;
+  let rockCache = new Map();
+  let hitRocks = new Set();
 
   const state = {
     distance: 0,
@@ -97,8 +136,12 @@ export function createScene(canvas, options = {}) {
     state.bestDistance = bestDistance;
   }
 
-  function startRun({ best = 0 } = {}) {
+  function startRun({ best = 0, coinSeed = 1 } = {}) {
     bestDistance = Math.max(0, Number(best) || 0);
+    coinRngState = normalizeCoinSeed(coinSeed);
+    terrainSeed = normalizeCoinSeed(coinRngState * 48271 + 17);
+    rockCache = new Map();
+    hitRocks = new Set();
     distance = 0;
     speed = 0;
     fuel = 100;
@@ -243,6 +286,12 @@ export function createScene(canvas, options = {}) {
     }
   }
 
+  function nextCoinValue() {
+    coinRngState = (coinRngState * COIN_RNG_MULTIPLIER) % COIN_RNG_MODULUS;
+    const range = GAME_CONFIG.coinValueMax - GAME_CONFIG.coinValueMin + 1;
+    return GAME_CONFIG.coinValueMin + (coinRngState % range);
+  }
+
   function updateRun(dt) {
     launchGrace = Math.max(0, launchGrace - dt);
     const gas = Boolean(input.state.gas);
@@ -280,13 +329,18 @@ export function createScene(canvas, options = {}) {
         if (carVX > 4) carVX -= BRAKE_ACCEL * brakeForce * dt;
         else carVX -= REVERSE_ACCEL * dt;
       } else if (!gas) {
-        const roll = ROLL_RESIST * dt;
+        // Engine braking: saat gas dilepas, kendaraan melambat bertahap
+        // hingga berhenti, bukan terus meluncur dengan kecepatan lama.
+        const coast = (COAST_DECEL + Math.abs(carVX) * COAST_DRAG) * dt;
         carVX =
-          Math.abs(carVX) <= roll ? 0 : carVX - Math.sign(carVX) * roll;
+          Math.abs(carVX) <= coast ? 0 : carVX - Math.sign(carVX) * coast;
       }
 
-      // Komponen gravitasi sepanjang kemiringan lintasan.
-      carVX += GRAVITY * Math.sin(carAngle) * 0.9 * dt;
+      // Komponen gravitasi sepanjang kemiringan lintasan. Saat gas dilepas,
+      // engine braking menahan sebagian tarikan turunan agar kendaraan tidak
+      // terus meluncur dan tetap berhenti secara perlahan.
+      const gravityFactor = !gas && !brake ? COAST_GRAVITY_FACTOR : 1;
+      carVX += GRAVITY * Math.sin(carAngle) * 0.9 * gravityFactor * dt;
       carVX *= Math.max(0, 1 - 0.08 * dt);
       carVX = clamp(carVX, -MAX_REVERSE * PX_PER_M, maxPxSpeed);
     } else {
@@ -382,6 +436,53 @@ export function createScene(canvas, options = {}) {
       }
     }
 
+    // Batu kecil: menghambat ringan dan memantulkan sedikit kendaraan yang
+    // menapak tanah. Setiap batu hanya memberi efek sekali per run.
+    const rockObstacles = GAME_CONFIG.rockObstacles;
+    if (rockObstacles?.enabled && grounded && Math.abs(carVX) > 20) {
+      const meterNow = carX / PX_PER_M;
+      const baseIndex = Math.floor(
+        (meterNow - rockObstacles.startMeters) / rockObstacles.spacingMeters
+      );
+
+      for (let index = baseIndex - 2; index <= baseIndex + 2; index += 1) {
+        if (index < 0 || hitRocks.has(index)) continue;
+        const rock = getRock(index);
+        if (!rock) continue;
+
+        const threshold = WHEEL_RADIUS * 0.55 + rock.radius;
+        const frontClose = Math.abs(frontX - rock.x) <= threshold;
+        const rearClose = Math.abs(rearX - rock.x) <= threshold;
+        if (!frontClose && !rearClose) continue;
+
+        const rockTop = surfaceY(rock.x) - rock.radius * 1.55;
+        const wheelBottom = Math.min(
+          frontY + WHEEL_RADIUS,
+          rearY + WHEEL_RADIUS
+        );
+        if (wheelBottom < rockTop - 6) continue;
+
+        hitRocks.add(index);
+        const speedFactor =
+          rockObstacles.speedFactorSmall -
+          rock.severity *
+            (rockObstacles.speedFactorSmall -
+              rockObstacles.speedFactorLarge);
+        carVX *= speedFactor;
+        const bounce =
+          rockObstacles.bounceMin +
+          (rockObstacles.bounceMax - rockObstacles.bounceMin) *
+            rock.severity;
+        carY -= 3;
+        carVY = Math.min(carVY, -bounce);
+        carAngVel *= 0.4;
+        grounded = false;
+        airTime = 0;
+        suspension = Math.max(suspension, 0.75 + rock.severity * 0.25);
+        spawnRockDust(rock, rock.severity);
+      }
+    }
+
     speed = carVX / PX_PER_M;
     distance = Math.max(distance, carX / PX_PER_M);
 
@@ -418,7 +519,8 @@ export function createScene(canvas, options = {}) {
     });
 
     while (distance >= nextCoinMarker) {
-      runCoins += COIN_VALUE;
+      const coinValue = nextCoinValue();
+      runCoins += coinValue;
       coinPulse = 1;
       onTick({
         distance,
@@ -427,7 +529,7 @@ export function createScene(canvas, options = {}) {
         bestDistance,
         coins: runCoins,
         coinPickup: nextCoinMarker,
-        coinValue: COIN_VALUE,
+        coinValue,
         gas: Boolean(input.state.gas),
         brake: Boolean(input.state.brake),
       });
@@ -456,7 +558,8 @@ export function createScene(canvas, options = {}) {
         (gas ? 0.95 : 0) +
         Math.min(1, Math.abs(speed) / MAX_SPEED) * 0.25) *
       (grounded ? 1 : 0.55) *
-      efficiency;
+      efficiency *
+      GAME_CONFIG.fuelConsumptionMultiplier;
     fuel = Math.max(0, fuel - fuelBurn * dt);
 
     const roll = Math.abs(normalizeAngle(carAngle));
@@ -539,21 +642,54 @@ export function createScene(canvas, options = {}) {
      Terrain helpers
      ------------------------------------------------------------------------ */
 
+  function terrainNoiseHash(index, salt) {
+    let hash =
+      Math.imul(index | 0, 0x27d4eb2d) ^
+      Math.imul(terrainSeed | 0, 0x9e3779b1) ^
+      Math.imul(salt | 0, 0x85ebca6b);
+    hash ^= hash >>> 15;
+    hash = Math.imul(hash, 0x2c1b3c6d);
+    hash ^= hash >>> 12;
+    hash = Math.imul(hash, 0x297a2d39);
+    hash ^= hash >>> 15;
+    return (hash >>> 0) / 4294967296;
+  }
+
+  function valueNoise(meters, cellMeters, salt) {
+    const position = meters / cellMeters;
+    const index = Math.floor(position);
+    const fraction = position - index;
+    const eased =
+      fraction * fraction * fraction * (fraction * (fraction * 6 - 15) + 10);
+    const left = terrainNoiseHash(index, salt);
+    const right = terrainNoiseHash(index + 1, salt);
+    return (left + (right - left) * eased) * 2 - 1;
+  }
+
   function terrainScaleAt(worldX) {
     const meters = Math.max(0, worldX / PX_PER_M);
     const terrain = GAME_CONFIG.terrainDifficulty;
+    const blend = clamp(
+      (meters - terrain.startFlatMeters) / terrain.startBlendMeters,
+      0,
+      1
+    );
+    const easedBlend = blend * blend * (3 - 2 * blend);
+    if (easedBlend <= 0) return 0;
     const growth = Math.min(
       terrain.maxScale - terrain.startScale,
-      meters / terrain.growEveryMeters * (terrain.maxScale - terrain.startScale)
+      (meters / terrain.growEveryMeters) * (terrain.maxScale - terrain.startScale)
     );
-    return terrain.startScale + growth;
+    return (terrain.startScale + growth) * easedBlend;
   }
 
   function terrainAt(worldX) {
+    const terrain = GAME_CONFIG.terrainDifficulty;
+    const meters = worldX / PX_PER_M;
     return (
-      Math.sin(worldX * 0.0045) * 38 +
-      Math.sin(worldX * 0.011 + 2.45) * 20 +
-      Math.sin(worldX * 0.03 + Math.PI / 2) * 10
+      valueNoise(meters, terrain.macroMeters, 11) * terrain.macroAmplitude +
+      valueNoise(meters, terrain.midMeters, 29) * terrain.midAmplitude +
+      valueNoise(meters, terrain.detailMeters, 47) * terrain.detailAmplitude
     );
   }
 
@@ -568,6 +704,60 @@ export function createScene(canvas, options = {}) {
 
   function groundScreenY(worldX) {
     return surfaceY(worldX) - cameraY;
+  }
+
+  function getRock(index) {
+    if (rockCache.has(index)) return rockCache.get(index);
+
+    const rockObstacles = GAME_CONFIG.rockObstacles;
+    let rock = null;
+
+    if (rockObstacles?.enabled) {
+      const baseMeter =
+        rockObstacles.startMeters + index * rockObstacles.spacingMeters;
+      if (terrainNoiseHash(index, 131) <= rockObstacles.chance) {
+        const jitter =
+          (terrainNoiseHash(index, 137) - 0.5) *
+          2 *
+          rockObstacles.jitterMeters;
+        const meter = baseMeter + jitter;
+        const worldX = meter * PX_PER_M;
+        const nearPickup = GAME_CONFIG.fuelPickupMeters.some(
+          (pickup) =>
+            Math.abs(meter - pickup) < rockObstacles.pickupClearanceMeters
+        );
+        const nearCheckpoint = GAME_CONFIG.checkpoints.some(
+          (checkpoint) =>
+            Math.abs(meter - checkpoint) <
+            rockObstacles.checkpointClearanceMeters
+        );
+        const tooSteep =
+          Math.abs(surfaceSlope(worldX)) > rockObstacles.maxSlopeRadians;
+
+        if (meter > 0 && !nearPickup && !nearCheckpoint && !tooSteep) {
+          const sizeT = Math.pow(terrainNoiseHash(index, 139), 1.4);
+          const radius =
+            rockObstacles.minRadius +
+            (rockObstacles.maxRadius - rockObstacles.minRadius) * sizeT;
+          rock = {
+            index,
+            meter,
+            x: worldX,
+            radius,
+            severity: clamp(
+              (radius - rockObstacles.minRadius) /
+                Math.max(0.0001, rockObstacles.maxRadius - rockObstacles.minRadius),
+              0,
+              1
+            ),
+            variant: Math.floor(terrainNoiseHash(index, 151) * 3),
+          };
+        }
+      }
+    }
+
+    rockCache.set(index, rock);
+    return rock;
   }
 
   /* ------------------------------------------------------------------------
@@ -602,6 +792,7 @@ export function createScene(canvas, options = {}) {
     drawSky(cameraX, w, h);
     drawParallaxHills(cameraX, w, h);
     drawTerrain(cameraX, carScreenX, w, h);
+    drawRocks(cameraX, carScreenX, w);
     drawPickups(cameraX, carScreenX, w, scale);
     drawDistanceMarkers(cameraX, carScreenX, w, h);
 
@@ -887,6 +1078,94 @@ export function createScene(canvas, options = {}) {
     ctx.restore();
   }
 
+  function drawRocks(cameraX, carScreenX, w) {
+    const rockObstacles = GAME_CONFIG.rockObstacles;
+    if (!rockObstacles?.enabled) return;
+
+    const minMeter = (cameraX - carScreenX) / PX_PER_M - 4;
+    const maxMeter = (cameraX + (w - carScreenX)) / PX_PER_M + 4;
+    const startIndex = Math.max(
+      0,
+      Math.floor(
+        (minMeter - rockObstacles.startMeters) / rockObstacles.spacingMeters
+      ) - 1
+    );
+    const endIndex =
+      Math.ceil(
+        (maxMeter - rockObstacles.startMeters) / rockObstacles.spacingMeters
+      ) + 1;
+
+    for (let index = startIndex; index <= endIndex; index += 1) {
+      const rock = getRock(index);
+      if (!rock) continue;
+      const screenX = carScreenX + (rock.x - cameraX);
+      if (screenX < -60 || screenX > w + 60) continue;
+
+      const groundY = groundScreenY(rock.x);
+      const radius = rock.radius;
+      const hit = hitRocks.has(index);
+      const shape =
+        ROCK_SHAPES[rock.variant % ROCK_SHAPES.length] || ROCK_SHAPES[0];
+
+      ctx.save();
+      ctx.translate(screenX + (hit ? 2.5 : 0), groundY);
+
+      // Bayangan batu.
+      ctx.globalAlpha = 0.22;
+      ctx.fillStyle = "#1f2937";
+      ctx.beginPath();
+      ctx.ellipse(2, 1.5, radius * 1.12, radius * 0.34, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      ctx.rotate(hit ? 0.2 : 0);
+      ctx.translate(0, -radius * 0.42);
+
+      const gradient = ctx.createLinearGradient(0, -radius, 0, radius * 0.4);
+      gradient.addColorStop(0, "#cbd5e1");
+      gradient.addColorStop(0.45, "#94a3b8");
+      gradient.addColorStop(1, "#475569");
+      ctx.fillStyle = gradient;
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = 1.8;
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      shape.forEach(([sx, sy], pointIndex) => {
+        const x = sx * radius;
+        const y = sy * radius;
+        if (pointIndex === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Kilau dan retakan kecil agar batu terbaca sebagai rintangan.
+      ctx.globalAlpha = 0.45;
+      ctx.fillStyle = "#f8fafc";
+      ctx.beginPath();
+      ctx.ellipse(
+        -radius * 0.28,
+        -radius * 0.45,
+        radius * 0.32,
+        radius * 0.16,
+        -0.45,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+      ctx.globalAlpha = 0.38;
+      ctx.strokeStyle = "#1e293b";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(radius * 0.12, -radius * 0.5);
+      ctx.lineTo(radius * 0.3, -radius * 0.12);
+      ctx.lineTo(radius * 0.1, radius * 0.08);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   function drawPickups(cameraX, carScreenX, w, scale) {
     const viewMinMeters = (cameraX - carScreenX) / PX_PER_M - 12;
     const viewMaxMeters = (cameraX + (w - carScreenX)) / PX_PER_M + 12;
@@ -1017,13 +1296,13 @@ export function createScene(canvas, options = {}) {
 
     // Label.
     ctx.fillStyle = "#fef3c7";
-    roundRectPath(ctx, -12, -46, 24, 22, 4);
+    roundRectPath(ctx, -14, -46, 28, 22, 4);
     ctx.fill();
     ctx.fillStyle = "#b91c1c";
-    ctx.font = "800 9px 'Plus Jakarta Sans', sans-serif";
+    ctx.font = "800 8px 'Plus Jakarta Sans', sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("+25%", 0, -34);
+    ctx.fillText(`+${GAME_CONFIG.fuelPickupAmount}%`, 0, -34);
 
     // Panah isi.
     ctx.strokeStyle = "#fef3c7";
@@ -1106,6 +1385,26 @@ export function createScene(canvas, options = {}) {
   /* ------------------------------------------------------------------------
      Particles
      ------------------------------------------------------------------------ */
+
+  function spawnRockDust(rock, severity) {
+    const carScreenX = width * (width <= 820 ? 0.4 : 0.38);
+    const x = carScreenX + (rock.x - carX);
+    const y = groundScreenY(rock.x) - rock.radius * 0.25;
+    const amount = 3 + Math.round(severity * 2);
+
+    for (let index = 0; index < amount; index += 1) {
+      dust.push({
+        x: x + (Math.random() - 0.5) * rock.radius * 1.6,
+        y: y + (Math.random() - 0.5) * 6,
+        vx: -40 - Math.random() * 90,
+        vy: -24 - Math.random() * 54,
+        size: 4 + Math.random() * (5 + severity * 3),
+        life: 0.35 + Math.random() * 0.3,
+        maxLife: 0.65,
+        color: "196, 178, 150",
+      });
+    }
+  }
 
   function spawnLandingDust(strength) {
     const scale = clamp(Math.min(width / 1200, height / 760), 0.65, 1.15);

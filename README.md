@@ -33,12 +33,19 @@ Yang sudah tersedia:
 - **Chassis Garage: Uji Lintas Medan** (`game.html`): game lintasan off-road
   tanpa akhir berbasis Canvas 2D dengan kontrol keyboard dan sentuh, responsif
   untuk ponsel portrait/landscape maupun laptop.
-  - Saldo awal siswa 500 koin, biaya masuk 50 koin per run, koin lintasan
-    5 koin setiap 50 meter, bonus rekor baru 50 koin, jeriken +25% bensin, dan
-    efisiensi bahan bakar +1% per total level upgrade (maksimum +20%).
+  - Saldo awal siswa 500 koin, biaya masuk 50 koin per run, koin acak 1–10
+    setiap 50 meter, dan bonus rekor baru 50 koin. Bensin sangat boros
+    (pengali 2,8); jeriken menambah 35% setiap 300 meter hingga 4.800 meter.
+  - Medan berupa pegunungan acak ber-seed per run, diawali lintasan datar dan
+    landai lalu meningkat menjadi tanjakan/turunan curam. Batu kecil acak
+    tersebar setelah area awal dan memberi efek ringan (memperlambat serta
+    memantulkan kendaraan). Gas harus ditahan; saat dilepas kendaraan melambat
+    dan berhenti bertahap.
   - Empat upgrade komponen (Suspensi, Rem, Kemudi, Roda) sampai level 5,
-    gratis, dan menaikkan level lewat satu jawaban benar kuis komponen; jawaban
-    salah memuat soal baru. Upgrade memberi 40 XP dan tidak memakai koin.
+    gratis, dan menaikkan level lewat satu jawaban benar kuis komponen. Kuis
+    upgrade otomatis lanjut ke soal berikutnya setelah ±1,5 detik baik saat
+    jawaban benar maupun salah, lalu berhenti pada tampilan maksimum saat level
+    5/5; upgrade memberi 40 XP dan tidak memakai koin.
   - Kuis isi koin terpisah memberi 100 koin saat saldo kurang dari 50 koin.
   - Hasil lintasan, rekor, biaya masuk, upgrade, pencapaian, dan leaderboard
     disimpan di Supabase. Pencapaian (`first_ride`, jarak 500/1.000/5.000 m,
@@ -122,9 +129,11 @@ Gunakan tombol **Isi akun demo** di halaman login untuk mencoba lebih cepat.
    ```
 
    Migration ada di `supabase/migrations/` dan membuat tabel, trigger, view,
-   RPC game, kebijakan RLS, serta data kelas. Migration terbaru
-   (`20261215120000_game_economy.sql`) mengatur ekonomi koin, biaya masuk,
-   kuis isi koin, bank soal, dan hak akses `game_progress`. Dua kelas angkatan
+   RPC game, kebijakan RLS, serta data kelas. Migration ekonomi
+   (`20261215120000_game_economy.sql`) mengatur biaya masuk dan kuis isi koin;
+   `20261216120000_gameplay_challenge.sql` menambahkan seed server per run
+   untuk reward koin acak dan sinkronisasi submit. Terapkan seluruh migration
+   sebelum memperbarui frontend game. Dua kelas angkatan
    XI yang tersedia: **XI TKR 1** dan **XI TKR 2**; nama kelas memakai
    **TKR**, sedangkan nama jurusan tetap **TKRO** (Teknik Kendaraan Ringan
    Otomotif).

@@ -25,12 +25,11 @@ const DEMO_GAME_KEY = "cla_demo_game_progress";
 const DEMO_COINS_KEY = "cla_demo_game_coins";
 const ENTRY_FEE = GAME_CONFIG.entryFee;
 const STARTER_COINS = GAME_CONFIG.starterCoins;
-const COIN_INTERVAL_METERS = GAME_CONFIG.coinIntervalMeters;
-const COIN_VALUE = GAME_CONFIG.coinValue;
 const NEW_BEST_BONUS = GAME_CONFIG.newBestBonus;
 const COIN_QUIZ_ID = "10000000-0000-0000-0000-000000000010";
 const COIN_QUIZ_REWARD = GAME_CONFIG.coinQuizReward;
 const PROGRESS_TIMEOUT_MS = 5000;
+const QUIZ_AUTO_ADVANCE_MS = 1500;
 
 const COMPONENTS = {
   suspensi: {
@@ -238,9 +237,13 @@ let currentScreen = "boot";
 let lastHudUpdate = 0;
 let componentDialog = null;
 let coinQuizDialog = null;
+let componentDialogSession = 0;
 let hudEventTimer = null;
+let pendingHudEvents = [];
+let hudEventFlushScheduled = false;
 let runState = createRunState(0);
 let activeRunIdempotencyKey = null;
+let activeRunCoinSeed = null;
 let activeRunStartedAt = null;
 let startingRun = false;
 let lastRunResult = null;
@@ -858,6 +861,7 @@ async function startRun() {
     if (!paid) {
       runState.reset();
       activeRunIdempotencyKey = null;
+      activeRunCoinSeed = null;
       activeRunStartedAt = null;
       return;
     }
@@ -865,7 +869,7 @@ async function startRun() {
     activeRunStartedAt = new Date().toISOString();
     input?.reset();
     scene.setBest(bestDistance);
-    scene.startRun({ best: bestDistance });
+    scene.startRun({ best: bestDistance, coinSeed: activeRunCoinSeed });
     showScreen("playing");
     updateHud({ distance: 0, fuel: 100, bestDistance, coins: 0 });
     showHudEvent(`Biaya masuk -${formatNumber(ENTRY_FEE)} koin`);
@@ -874,6 +878,15 @@ async function startRun() {
     startingRun = false;
     if (startButton) startButton.disabled = false;
   }
+}
+
+function createCoinSeed() {
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    const values = new Uint32Array(1);
+    crypto.getRandomValues(values);
+    return (values[0] % 2147483646) + 1;
+  }
+  return Math.floor(Math.random() * 2147483646) + 1;
 }
 
 async function chargeEntryFee() {
@@ -887,6 +900,7 @@ async function chargeEntryFee() {
   }
 
   if (session?.demo) {
+    activeRunCoinSeed = createCoinSeed();
     setCoins(coins - ENTRY_FEE);
     return true;
   }
@@ -897,6 +911,15 @@ async function chargeEntryFee() {
   }
 
   try {
+    const { error: schemaError } = await withTimeout(
+      supabase.from("game_entry_fees").select("coin_seed").limit(0),
+      PROGRESS_TIMEOUT_MS,
+      "Pemeriksaan dukungan koin acak"
+    );
+    if (schemaError) {
+      throw new Error("Migration gameplay challenge belum diterapkan.");
+    }
+
     const { data, error } = await withTimeout(
       supabase.rpc("start_game_run", {
         p_idempotency_key: activeRunIdempotencyKey,
@@ -910,17 +933,30 @@ async function chargeEntryFee() {
     const result = Array.isArray(data) ? data[0] : data;
     if (!result) throw new Error("Respons biaya masuk tidak diterima.");
 
+    const coinSeed = Math.floor(Number(result.coin_seed));
+    if (!Number.isInteger(coinSeed) || coinSeed < 1 || coinSeed > 2147483646) {
+      throw new Error(
+        "Seed koin run belum tersedia. Terapkan migration gameplay terbaru."
+      );
+    }
+    activeRunCoinSeed = coinSeed;
     setCoins(result.balance);
     return true;
   } catch (error) {
     console.error("[ChassisLearnAr] Gagal memproses biaya masuk:", error);
     const message = String(error?.message || "").toLowerCase();
-    if (message.includes("koin")) {
+    if (message.includes("koin tidak cukup") || message.includes("coin_seed")) {
       showToast(
         `Koin tidak cukup. Butuh ${formatNumber(ENTRY_FEE)} koin untuk biaya masuk.`,
         "info"
       );
-      openCoinQuiz();
+      if (message.includes("koin tidak cukup")) openCoinQuiz();
+    } else if (message.includes("migration gameplay challenge")) {
+      showToast(
+        "Pembaruan game belum siap di server. Coba lagi setelah admin menerapkan migration.",
+        "error",
+        6000
+      );
     } else if (error?.name === "TimeoutError") {
       showToast(
         "Biaya masuk belum terkonfirmasi. Periksa koneksi lalu coba lagi.",
@@ -952,6 +988,7 @@ function handleTick(data) {
       void coinCounter.offsetWidth;
       coinCounter.classList.add("is-pulse");
     }
+    showHudEvent(`+${formatNumber(data.coinValue)} koin`);
     lastHudUpdate = 0;
   }
 
@@ -962,15 +999,23 @@ function handleTick(data) {
 }
 
 function showHudEvent(message) {
-  const event = qs("#hud-event");
-  if (!event) return;
+  pendingHudEvents.push(message);
+  if (hudEventFlushScheduled) return;
+  hudEventFlushScheduled = true;
+  queueMicrotask(() => {
+    hudEventFlushScheduled = false;
+    const event = qs("#hud-event");
+    const messages = pendingHudEvents;
+    pendingHudEvents = [];
+    if (!event || messages.length === 0) return;
 
-  event.textContent = message;
-  event.hidden = false;
-  if (hudEventTimer) window.clearTimeout(hudEventTimer);
-  hudEventTimer = window.setTimeout(() => {
-    event.hidden = true;
-  }, 1800);
+    event.textContent = messages.join(" · ");
+    event.hidden = false;
+    if (hudEventTimer) window.clearTimeout(hudEventTimer);
+    hudEventTimer = window.setTimeout(() => {
+      event.hidden = true;
+    }, 1800);
+  });
 }
 
 function updateHud(data) {
@@ -1006,12 +1051,7 @@ async function handleRunEnd(result) {
 
   const isRecord = distance > previousBest;
   const reason = result.reason;
-  const expectedTrackCoins =
-    Math.floor(distance / COIN_INTERVAL_METERS) * COIN_VALUE;
-  const trackCoins = Math.max(
-    0,
-    Math.floor(Number(result.coins) || 0) || expectedTrackCoins
-  );
+  const trackCoins = Math.max(0, Math.floor(Number(result.coins) || 0));
   const bonusCoins = session?.demo && isRecord ? NEW_BEST_BONUS : 0;
   const provisionalCoins = trackCoins + bonusCoins;
   lastRunResult = { distance, fuel, reason };
@@ -1243,6 +1283,7 @@ function bindResult() {
   });
   qs("#result-menu")?.addEventListener("click", () => {
     activeRunIdempotencyKey = null;
+    activeRunCoinSeed = null;
     activeRunStartedAt = null;
     lastRunResult = null;
     runState.reset();
@@ -1319,6 +1360,41 @@ function bindCoinQuiz() {
   });
 }
 
+function renderComponentMaxedState(root, component) {
+  const quiz = root.querySelector("[data-component-quiz]");
+  if (!quiz) return;
+
+  const maxLevel = GAME_CONFIG.maxUpgradeLevel;
+  const questionElement = quiz.querySelector(".quiz-question");
+  const optionsElement = quiz.querySelector("[data-quiz-options]");
+  const feedback = quiz.querySelector("[data-quiz-feedback]");
+
+  if (questionElement) {
+    questionElement.textContent = `${component.name} sudah mencapai level maksimum.`;
+  }
+  if (optionsElement) optionsElement.innerHTML = "";
+  if (!feedback) return;
+
+  feedback.innerHTML = `
+    <div class="quiz-feedback is-correct">
+      Level ${escapeHtml(component.name)} sudah maksimal (${maxLevel}/${maxLevel}). Tidak ada soal upgrade baru untuk komponen ini.
+    </div>`;
+  appendCloseDialogAction(feedback, componentDialog);
+}
+
+function appendCloseDialogAction(container, dialog = componentDialog) {
+  if (!container || !dialog) return;
+  const actions = document.createElement("div");
+  actions.className = "quiz-actions";
+  const closeButton = document.createElement("button");
+  closeButton.type = "button";
+  closeButton.className = "btn btn-soft btn-sm";
+  closeButton.textContent = "Tutup";
+  closeButton.addEventListener("click", () => dialog.close());
+  actions.append(closeButton);
+  container.append(actions);
+}
+
 async function openComponentDialog(part) {
   const component = COMPONENTS[part];
   if (!component || !componentDialog) return;
@@ -1382,36 +1458,104 @@ async function openComponentDialog(part) {
 
   componentDialog.showModal();
 
+  const dialogSession = ++componentDialogSession;
   const seenQuestions = new Set();
   let loadingQuestion = false;
+  let autoAdvanceTimer = 0;
+  let dialogClosed = false;
+
+  const isDialogActive = () =>
+    !dialogClosed &&
+    componentDialog.open &&
+    dialogSession === componentDialogSession;
+
+  const cancelAutoAdvance = () => {
+    if (!autoAdvanceTimer) return;
+    window.clearTimeout(autoAdvanceTimer);
+    autoAdvanceTimer = 0;
+  };
+
+  componentDialog.addEventListener(
+    "close",
+    () => {
+      dialogClosed = true;
+      cancelAutoAdvance();
+      if (componentDialogSession === dialogSession) {
+        componentDialogSession += 1;
+      }
+    },
+    { once: true }
+  );
+
+  const requestNextQuestion = () => {
+    cancelAutoAdvance();
+    loadNextQuestion();
+  };
+
+  const scheduleAutoAdvance = () => {
+    cancelAutoAdvance();
+    if (!isDialogActive()) return;
+    if ((levels[part] || 0) >= GAME_CONFIG.maxUpgradeLevel) return;
+    autoAdvanceTimer = window.setTimeout(() => {
+      autoAdvanceTimer = 0;
+      if (!isDialogActive()) return;
+      loadNextQuestion();
+    }, QUIZ_AUTO_ADVANCE_MS);
+  };
 
   const loadNextQuestion = async () => {
+    cancelAutoAdvance();
+    if (!isDialogActive()) return;
+
+    if ((levels[part] || 0) >= GAME_CONFIG.maxUpgradeLevel) {
+      renderComponentMaxedState(content, component);
+      initLucide();
+      return;
+    }
+
     if (loadingQuestion) return;
     loadingQuestion = true;
+
+    const questionElement = content.querySelector(
+      "[data-component-quiz] .quiz-question"
+    );
+    const optionsElement = content.querySelector("[data-quiz-options]");
     const feedback = content.querySelector("[data-quiz-feedback]");
+    if (questionElement) questionElement.textContent = "Memuat soal...";
+    if (optionsElement) optionsElement.innerHTML = "";
     if (feedback) {
       feedback.innerHTML = `<div class="quiz-feedback">Memuat soal...</div>`;
     }
 
     try {
       const question = await loadComponentQuestion(part, seenQuestions);
-      if (!componentDialog.open) return;
-      renderComponentQuestion(content, part, component, question, loadNextQuestion);
+      if (!isDialogActive()) return;
+      renderComponentQuestion(content, part, component, question, requestNextQuestion, {
+        scheduleAutoAdvance,
+        isActive: isDialogActive,
+      });
       initLucide();
     } catch (error) {
       console.error("[ChassisLearnAr] Gagal memuat soal upgrade:", error);
+      if (!isDialogActive()) return;
       if (feedback) {
         feedback.innerHTML = `
           <div class="quiz-feedback is-wrong">
-            Soal upgrade belum bisa dimuat. Tutup lalu buka kembali komponen ini.
+            Soal upgrade belum bisa dimuat. Periksa koneksi lalu coba lagi.
           </div>`;
+        appendRetryQuestionButton(feedback, requestNextQuestion, "Muat ulang");
       }
     } finally {
       loadingQuestion = false;
     }
   };
 
-  await loadNextQuestion();
+  if ((levels[part] || 0) >= GAME_CONFIG.maxUpgradeLevel) {
+    renderComponentMaxedState(content, component);
+    initLucide();
+  } else {
+    await loadNextQuestion();
+  }
 }
 
 function updateComponentDialogLevel(root, level) {
@@ -1440,7 +1584,7 @@ function appendRetryQuestionButton(container, onRetry, label = "Coba soal lain")
   container.append(retry);
 }
 
-function renderComponentQuestion(root, part, component, question, onRetry) {
+function renderComponentQuestion(root, part, component, question, onRetry, controls = {}) {
   const quiz = root.querySelector("[data-component-quiz]");
   if (!quiz) return;
 
@@ -1469,16 +1613,31 @@ function renderComponentQuestion(root, part, component, question, onRetry) {
         component,
         question,
         Number(button.dataset.option),
-        onRetry
+        onRetry,
+        controls
       );
     });
   });
 }
 
-async function submitComponentAnswer(root, part, component, question, selectedIndex, onRetry) {
+async function submitComponentAnswer(
+  root,
+  part,
+  component,
+  question,
+  selectedIndex,
+  onRetry,
+  controls = {}
+) {
   const options = Array.from(root.querySelectorAll("[data-option]"));
   const feedback = root.querySelector("[data-quiz-feedback]");
   if (!feedback) return;
+
+  const { scheduleAutoAdvance = null, isActive = () => true } = controls;
+  const maxLevel = GAME_CONFIG.maxUpgradeLevel;
+  const autoWrongHint = `<span class="quiz-feedback__meta">Soal baru untuk komponen ini dimuat otomatis...</span>`;
+  const autoCorrectHint = `<span class="quiz-feedback__meta">Soal berikutnya dimuat otomatis...</span>`;
+  const maxedHint = `<span class="quiz-feedback__meta">Level maksimum tercapai. Kuis upgrade komponen ini selesai.</span>`;
 
   options.forEach((option) => {
     option.disabled = true;
@@ -1494,28 +1653,39 @@ async function submitComponentAnswer(root, part, component, question, selectedIn
 
     if (isCorrect) {
       let levelNote = "";
-      if (levels[part] < 5) {
-        levels[part] += 1;
+      if ((levels[part] || 0) < maxLevel) {
+        levels[part] = (levels[part] || 0) + 1;
         saveDemoLevels();
         renderLevels();
         scene?.setLevels(levels);
         updateComponentDialogLevel(root, levels[part]);
-        levelNote = ` Level ${escapeHtml(component.name)} berhasil naik menjadi ${levels[part]}/5 pada mode demo.`;
+        levelNote = ` Level ${escapeHtml(component.name)} berhasil naik menjadi ${levels[part]}/${maxLevel}${
+          levels[part] >= maxLevel ? " (maksimal)" : ""
+        } pada mode demo.`;
       } else {
-        levelNote = ` Level ${escapeHtml(component.name)} sudah maksimal (5/5).`;
+        levelNote = ` Level ${escapeHtml(component.name)} sudah maksimal (${maxLevel}/${maxLevel}).`;
       }
+      const reachedMax = (levels[part] || 0) >= maxLevel;
       feedback.innerHTML = `
         <div class="quiz-feedback is-correct">
           Jawaban benar.${levelNote} ${escapeHtml(question.explanation)}
+          ${reachedMax ? maxedHint : autoCorrectHint}
         </div>`;
+      if (reachedMax) {
+        appendCloseDialogAction(feedback, componentDialog);
+      } else if (typeof scheduleAutoAdvance === "function") {
+        scheduleAutoAdvance();
+      }
       return;
     }
 
     feedback.innerHTML = `
       <div class="quiz-feedback is-wrong">
         Belum tepat. ${escapeHtml(question.explanation)}
+        ${autoWrongHint}
       </div>`;
     appendRetryQuestionButton(feedback, onRetry);
+    if (typeof scheduleAutoAdvance === "function") scheduleAutoAdvance();
     return;
   }
 
@@ -1546,6 +1716,7 @@ async function submitComponentAnswer(root, part, component, question, selectedIn
 
     const result = Array.isArray(data) ? data[0] : data;
     if (!result) throw new Error("Respons upgrade tidak diterima.");
+    if (!isActive()) return;
 
     const isCorrect = Boolean(result.answer_correct);
     options.forEach((option, index) => {
@@ -1556,38 +1727,51 @@ async function submitComponentAnswer(root, part, component, question, selectedIn
     if (isCorrect) {
       const level = Number(result.level) || levels[part] || 0;
       const isUpgraded = Boolean(result.upgraded);
-      if (isUpgraded) {
+      if (isUpgraded || level > (levels[part] || 0)) {
         levels[part] = level;
         renderLevels();
         scene?.setLevels(levels);
         updateComponentDialogLevel(root, level);
       }
+      const reachedMax =
+        Math.max(level, levels[part] || 0) >= maxLevel;
       const achievement = await refreshGameAchievements();
+      if (!isActive()) return;
       const achievementCoins = achievement?.unlockedCoins || 0;
       const achievementXp = achievement?.unlockedXp || 0;
       const achievementNote =
         achievementCoins > 0 || achievementXp > 0
           ? ` Bonus pencapaian: +${formatNumber(achievementCoins)} koin dan +${formatNumber(achievementXp)} XP.`
           : "";
+      const levelNote = isUpgraded
+        ? `Level ${escapeHtml(component.name)} meningkat menjadi ${level}/${maxLevel}.`
+        : reachedMax
+          ? `Level ${escapeHtml(component.name)} sudah maksimal (${level}/${maxLevel}).`
+          : `Level ${escapeHtml(component.name)} belum berubah.`;
       feedback.innerHTML = `
         <div class="quiz-feedback is-correct">
-          Jawaban benar. ${
-            isUpgraded
-              ? `Level ${escapeHtml(component.name)} meningkat menjadi ${level}/5.`
-              : `Level ${escapeHtml(component.name)} sudah maksimal (${level}/5).`
-          }${achievementNote}
+          Jawaban benar. ${levelNote}${achievementNote}
           ${escapeHtml(question.explanation)}
+          ${reachedMax ? maxedHint : autoCorrectHint}
         </div>`;
+      if (reachedMax) {
+        appendCloseDialogAction(feedback, componentDialog);
+      } else if (typeof scheduleAutoAdvance === "function") {
+        scheduleAutoAdvance();
+      }
       return;
     }
 
     feedback.innerHTML = `
       <div class="quiz-feedback is-wrong">
         Belum tepat. ${escapeHtml(question.explanation)}
+        ${autoWrongHint}
       </div>`;
     appendRetryQuestionButton(feedback, onRetry);
+    if (typeof scheduleAutoAdvance === "function") scheduleAutoAdvance();
   } catch (error) {
     console.error("[ChassisLearnAr] Gagal menyimpan upgrade:", error);
+    if (!isActive()) return;
     feedback.innerHTML = `
       <div class="quiz-feedback is-wrong">
         Upgrade belum bisa disimpan. Periksa koneksi lalu coba lagi.
